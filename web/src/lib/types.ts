@@ -80,3 +80,12 @@ export type Payment = Schemas['PaymentResource']
 export type Checkout = Schemas['CheckoutRequest']
 export type PaymentStatus = Payment['status']
 export type PlanLimits = NonNullable<Membership['limits']>
+
+// Point of sale (docs/API_CONTRACT.md: Point of sale)
+export type Sale = Schemas['SaleResource']
+export type SaleLine = Sale['items'][number]
+export type NewSale = Schemas['StoreSaleRequest']
+export type PaymentMethod = Schemas['PaymentMethod']
+export type SaleStatus = Schemas['SaleStatus']
+export type SaleItemOption = Json<'/facilities/{facility}/sale-items'>['data'][number]
+export type SalesSummary = Json<'/facilities/{facility}/sales-summary'>['data']

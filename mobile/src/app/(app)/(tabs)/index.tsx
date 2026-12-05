@@ -164,6 +164,18 @@ function FacilityHome() {
           </Card>
         </View>
 
+        {!isStore && (
+          <Card onPress={() => router.push('/sales')} style={styles.banner}>
+            <IconChip icon={ShoppingCart} tone="ok" size={38} />
+            <View style={{ flex: 1 }}>
+              <Text variant="label">Point of sale</Text>
+              <Text variant="caption" tone="muted">
+                Ring up a sale, see today’s takings
+              </Text>
+            </View>
+          </Card>
+        )}
+
         {isStore && (
           <>
             <Card onPress={() => router.push('/incoming')} style={[styles.banner, toAnswer > 0 && { borderColor: c.warning }]}>

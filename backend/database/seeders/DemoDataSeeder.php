@@ -165,6 +165,8 @@ class DemoDataSeeder extends Seeder
                 'min_stock_level' => $min,
                 'max_stock_level' => $max,
                 'reorder_level' => $reorder,
+                // A round demo price, so the point of sale has something to sell.
+                'selling_price' => 100 * (1 + crc32($sku) % 30),
                 'is_active' => true,
                 'created_at' => now(),
                 'updated_at' => now(),

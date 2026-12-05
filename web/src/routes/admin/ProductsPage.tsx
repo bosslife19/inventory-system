@@ -160,6 +160,7 @@ function ProductForm({ product, categories, onDone }: { product?: Product; categ
     min_stock_level: String(product?.min_stock_level ?? ''),
     reorder_level: String(product?.reorder_level ?? ''),
     max_stock_level: String(product?.max_stock_level ?? ''),
+    selling_price: product?.selling_price != null ? String(product.selling_price) : '',
     is_active: product?.is_active ?? true,
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -182,6 +183,8 @@ function ProductForm({ product, categories, onDone }: { product?: Product; categ
     if (!found.reorder_level && !found.min_stock_level && eop >= min && !(eop === 0 && min === 0))
       found.reorder_level = 'Must be lower than the minimum level.'
     if (!found.max_stock_level && !found.min_stock_level && max < min) found.max_stock_level = 'Can’t be below the minimum level.'
+    const price = f.selling_price.trim() === '' ? null : Number(f.selling_price)
+    if (price !== null && (!Number.isInteger(price) || price < 0)) found.selling_price = 'Whole naira, or empty.'
     setErrors(found)
     if (Object.keys(found).length || !f.unit_of_measure) return
 
@@ -198,6 +201,7 @@ function ProductForm({ product, categories, onDone }: { product?: Product; categ
           min_stock_level: min,
           reorder_level: eop,
           max_stock_level: max,
+          selling_price: price,
         },
       },
       { onSuccess: onDone, onError: (err) => setErrors(fieldErrors(err)) },
@@ -253,6 +257,16 @@ function ProductForm({ product, categories, onDone }: { product?: Product; categ
         </Field>
         <Field label="Maximum level" error={errors.max_stock_level}>
           <input type="number" min={0} step={1} value={f.max_stock_level} onChange={(e) => set({ max_stock_level: e.target.value })} />
+        </Field>
+      </div>
+
+      <div className="field-row">
+        <Field
+          label="Selling price (₦)"
+          hint="Per unit, at the point of sale. Empty = not sold; each facility can set its own."
+          error={errors.selling_price}
+        >
+          <input inputMode="numeric" value={f.selling_price} onChange={(e) => set({ selling_price: e.target.value.replace(/\D/g, '') })} placeholder="e.g. 1500" />
         </Field>
       </div>
 

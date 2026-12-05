@@ -23,6 +23,7 @@ import { OrganizationsPage } from './routes/owner/OrganizationsPage'
 import { PlansPage } from './routes/owner/PlansPage'
 import { PlatformPage } from './routes/owner/PlatformPage'
 import { SupportPage } from './routes/owner/SupportPage'
+import { PosPage } from './routes/pos/PosPage'
 import { ReportsPage } from './routes/reports/ReportsPage'
 import { FacilityPage } from './routes/sdp/FacilityPage'
 import { StatePage } from './routes/state/StatePage'
@@ -102,6 +103,15 @@ function Levels() {
   return <StockLevelsPage key={facilityId} facilityId={facilityId} user={user} />
 }
 
+/** Point of sale: your own facility for facility staff, or a facility you drilled into. */
+function Pos() {
+  const user = useUser()
+  const id = useParams().id
+  const facilityId = id ? Number(id) : user.facility_id
+  if (facilityId == null) return <Navigate to={homePath(user)} replace />
+  return <PosPage key={facilityId} facilityId={facilityId} user={user} />
+}
+
 /** Paying for the organization's plan (admins only; Paystack, web only). */
 function Billing() {
   const user = useUser()
@@ -175,6 +185,8 @@ export default function App() {
         <Route path="/billing" element={<Billing />} />
         <Route path="/delivery-notes" element={<Deliveries />} />
         <Route path="/facilities/:id/delivery-notes" element={<Deliveries />} />
+        <Route path="/pos" element={<Pos />} />
+        <Route path="/facilities/:id/pos" element={<Pos />} />
         <Route path="/facilities/:id" element={<ById page="facility" />} />
         <Route path="/lgas/:id" element={<ById page="lga" />} />
         <Route path="/states/:id" element={<ById page="state" />} />

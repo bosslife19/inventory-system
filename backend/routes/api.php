@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\ReorderRequestController;
 use App\Http\Controllers\Api\V1\ReorderSuggestionController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RollupSummaryController;
+use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\StateController;
 use App\Http\Controllers\Api\V1\StockActivityController;
 use App\Http\Controllers\Api\V1\StockBalanceController;
@@ -152,6 +153,16 @@ Route::prefix('v1')->group(function () {
         Route::post('reorder-requests/{reorderRequest}/fulfil', [ReorderRequestController::class, 'fulfil'])->middleware(RequireFeature::class.':supply_chain');
         Route::post('reorder-requests/{reorderRequest}/reject', [ReorderRequestController::class, 'reject']);
         Route::post('reorder-requests/{reorderRequest}/cancel', [ReorderRequestController::class, 'cancel']);
+
+        // Point of sale (SDPs): each sale is issued off the Stock Card.
+        Route::get('facilities/{facility}/sale-items', [SaleController::class, 'items']);
+        Route::get('facilities/{facility}/sales', [SaleController::class, 'index']);
+        Route::get('facilities/{facility}/sales-summary', [SaleController::class, 'summary']);
+        Route::post('facilities/{facility}/sales', [SaleController::class, 'store']);
+        Route::get('sales/{sale}', [SaleController::class, 'show']);
+        Route::post('sales/{sale}/void', [SaleController::class, 'void']);
+        Route::put('facilities/{facility}/product-prices/{product}', [SaleController::class, 'setPrice']);
+        Route::delete('facilities/{facility}/product-prices/{product}', [SaleController::class, 'clearPrice']);
 
         Route::get('reports/{report}', [ReportController::class, 'show'])
             ->whereIn('report', ['stock-card', 'stock-status', 'reorder', 'expiry', 'stock-movement']);

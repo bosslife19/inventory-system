@@ -181,10 +181,12 @@ staff never see stores. Rollups and their activity charts count SDPs only.
 ## Products
 - `GET /products` (filter: category, is_active — `true`/`false`/`1`/`0`). Each organization has its own catalog; it is not hierarchy-scoped within it. `sku` is unique per organization.
 - `<Product>` = `{ id, name, sku, category, unit_of_measure, pack_size, requires_batch_tracking, requires_cold_chain,
-  min_stock_level, max_stock_level, reorder_level, is_active, created_by }` — levels are the catalog defaults.
+  min_stock_level, max_stock_level, reorder_level, selling_price | null, is_active, created_by }` — levels are the
+  catalog defaults; `selling_price` is the point-of-sale price in whole naira (null = not sold, unless a facility
+  sets its own — see "Point of sale").
 - `POST /products` (anyone signed in — every level may add products to the shared catalog) — body `name, sku,
   category, unit_of_measure, pack_size?, requires_batch_tracking, requires_cold_chain, min_stock_level, reorder_level,
-  max_stock_level, is_active?` → 201 `<Product>`, `created_by` = the caller.
+  max_stock_level, selling_price?, is_active?` → 201 `<Product>`, `created_by` = the caller.
   - `sku` is trimmed, upper-cased and unique.
   - `unit_of_measure` (trimmed, lower-cased) is one of `piece, tablet, capsule, sachet, ampoule, vial, bottle, tube,
     pair, roll, pack, box, carton, bag, kit` — what every Stock Card quantity of the product counts.
@@ -312,6 +314,41 @@ delivery, so stock only lands in their balance once someone there has signed for
 - `GET /facilities/{id}/dispatches` (query: `status?`, `per_page?` ≤ 100, `page?`) — what the store has
   sent, newest first, paginated like delivery notes. `status` is the receiver's: `draft` = in transit /
   not yet signed for. Anyone who can see the store.
+
+## Point of sale (SDPs)
+An SDP selling over the counter. Each sale line is posted as an **`issue`** on the facility's Stock Card through
+the ledger (voucher = the sale number, counterparty = the customer's name or "Point of sale"), so every ledger rule
+applies — enough stock, no expired batch, no back-dating — and the Stock Card stays the one record of stock. Prices
+come from the server, never the client: the facility's own price for the product, else the catalog's
+`selling_price`; a product with neither can't be sold. Amounts are **whole naira**. The app records how the customer
+paid (`cash | card | transfer`); it takes no money itself. Stores don't sell (403). Selling, voiding and prices: the
+facility's own staff and admins; viewing: anyone whose scope contains the facility.
+- `GET /facilities/{id}/sale-items` → `{ data: [{ product: { id, name, sku, category, unit_of_measure,
+  requires_batch_tracking }, price | null, price_source: facility|catalog|null, catalog_price | null,
+  quantity_available }] }` — every active product, by name. `quantity_available` = unbatched stock plus batches
+  not yet expired.
+- `POST /facilities/{id}/sales` — body `payment_method, items: [{ product_id, quantity, batch_no? }], sold_at?
+  (ISO 8601, default now; an offline phone sends its own time), amount_tendered?, discount?, customer_name?,
+  payment_reference?, notes?, client_reference?` → 201 `<Sale>`; 200 with the existing sale when
+  `client_reference` repeats one. A batch-tracked product without `batch_no` is sold from the unexpired batches
+  that expire first (FEFO), split across them if need be (one `items` row per batch in the response). All or
+  nothing: 422 on `items.N.product_id` (no price), `items.N.quantity` (not enough unexpired stock), `items.N.batch_no`,
+  `discount` (more than the subtotal), `amount_tendered` (cash less than the total) or `sold_at` (back-dating).
+- `<Sale>` = `{ id, facility_id, sale_no (SALE-000123), sold_at, sold_by: { id, name } | null, customer_name,
+  payment_method, subtotal, discount, total, amount_tendered | null, change_due, payment_reference, notes,
+  status: completed|voided, voided_at, voided_by, void_reason, items: [{ id, product: { id, name, sku,
+  unit_of_measure }, batch: { batch_no, expiry_date } | null, quantity, unit_price, line_total }], created_at }`.
+- `GET /facilities/{id}/sales` (filters `date_from?, date_to?` (Y-m-d, Lagos), `status?, q?` (sale number or
+  customer contains)`, per_page?` ≤ 100`, page?`) → `{ data: [<Sale>], meta: { pagination } }`, newest first.
+- `GET /sales/{id}` → `{ data: <Sale> }`.
+- `POST /sales/{id}/void` — body `reason` → `{ data: <Sale> }`. Posts an `adjustment_in` per line (same batch,
+  dated today, comment "Sale … voided: reason"), putting the stock back; the sale stays, `status: voided`.
+  Already voided → 422.
+- `GET /facilities/{id}/sales-summary` (`date_from?, date_to?`, default today) → `{ data: { date_from, date_to,
+  sales, voided, items_sold, subtotal, discounts, total, by_method: { cash, card, transfer }, top_products:
+  [{ product_id, name, quantity, total }] (top 10 by takings) } }` — completed sales only.
+- `PUT /facilities/{id}/product-prices/{product}` — body `price` (whole naira) → `{ data: { product_id, price,
+  price_source, catalog_price } }`; `DELETE` the same → 204 (the catalog's price applies again).
 
 ## Reorder requests (requisitions up the chain)
 A facility asks a store above it for stock; the store fulfils it with a dispatch or declines it. Both sides are

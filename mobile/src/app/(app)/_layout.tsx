@@ -36,6 +36,8 @@ function SignedInApp() {
       <Stack.Screen name="incoming" />
       <Stack.Screen name="fulfil" options={{ presentation: 'modal' }} />
       <Stack.Screen name="dispatch" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="pos" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="sales" />
       <Stack.Screen name="reports" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="area/[level]/[id]" />

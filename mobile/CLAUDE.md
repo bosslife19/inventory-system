@@ -27,7 +27,7 @@ else outside it. See `AGENTS.md` — check the versioned Expo docs, not memory.
 src/
   app/
     _layout.tsx               <- fonts, persisted React Query cache, session, Stack.Protected
-    sign-in.tsx, sign-up.tsx   <- signed-out screens (AuthShell); sign-up makes a free-plan organization with you as admin
+    sign-in.tsx, sign-up.tsx   <- signed-out screens (AuthShell); sign-up makes an organization on a 30-day trial with you as admin
     forgot-password.tsx        <- emails a reset link; the new password is chosen on the web page it opens
     set-password.tsx           <- forced after signing in with a temporary password (new or reset account)
     verify-email.tsx           <- after signing up: confirm the emailed link before the app opens (resend / check again)
@@ -45,6 +45,8 @@ src/
     (app)/delivery-notes.tsx   <- deliveries to confirm / confirmed / rejected; confirm + reject need a connection
     (app)/incoming.tsx         <- store officers: requests from facilities below; decline (online) or open fulfil
     (app)/fulfil.tsx, dispatch.tsx <- store officers: issue stock down the chain (modal), queued in the outbox
+    (app)/pos.tsx              <- SDP staff: point-of-sale till (modal); the sale is queued in the outbox, priced by the server
+    (app)/sales.tsx            <- today's sales and takings (online), queued sales on top; void a sale (online)
     (app)/reports.tsx          <- read-only reports (status, movement, reorder, expiry); own facility or officer's area
     (app)/notifications.tsx    <- officers' / admins' digests and store alerts (a digest push opens it)
     (app)/activity.tsx         <- audit log for the user's area (read-only, paged)
@@ -56,7 +58,7 @@ src/
   lib/
     api.ts, types.ts           <- openapi-fetch over ../shared/types (type-only imports)
     session.tsx                <- token in SecureStore; works offline with the last known user
-    offlineQueue.ts            <- outbox: pending transactions, deliveries, reorder requests, starting AMCs, dispatches, fulfils (expo-sqlite kv-store)
+    offlineQueue.ts            <- outbox: pending transactions, deliveries, reorder requests, starting AMCs, dispatches, fulfils, sales (expo-sqlite kv-store)
     sync.ts                    <- flush outbox on enqueue / reconnect / foreground / every 30s
     push.ts                    <- FCM token registration, notification tap -> /alerts?focus=<id>, digests -> /notifications, support replies -> /support
     roles.ts                   <- isAreaUser, manageableRoles, canRecordAt (UX only; mirrors HierarchyScope)

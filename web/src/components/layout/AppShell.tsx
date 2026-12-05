@@ -1,4 +1,4 @@
-import { Bell, Building2, ChevronRight, ClipboardList, CreditCard, FileText, Gauge, History, LayoutDashboard, ListChecks, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, Truck, UserCog, Warehouse } from 'lucide-react'
+import { Bell, Building2, ChevronRight, ClipboardList, CreditCard, FileText, Gauge, History, LayoutDashboard, ListChecks, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, Truck, UserCog, Warehouse } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Link, Outlet } from 'react-router-dom'
 import { homePath, manageableRoles, useLogout } from '../../lib/auth'
@@ -78,6 +78,11 @@ export function AppShell({ user }: { user: User }) {
             <a href={`${home}#history`} onClick={close}>
               <History size={18} /> <span className="nav-text">Inventory history</span>
             </a>
+          )}
+          {user.role === 'sdp_staff' && (
+            <NavLink to="/pos" onClick={close}>
+              <ShoppingCart size={18} /> <span className="nav-text">Point of sale</span>
+            </NavLink>
           )}
           {user.role === 'sdp_staff' && (
             <NavLink to="/delivery-notes" onClick={close}>

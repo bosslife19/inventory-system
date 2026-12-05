@@ -2645,6 +2645,190 @@ a.cell-title:hover {
   color: var(--text);
 }
 
+/* ---------- Point of sale ---------- */
+
+.pos-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .pos-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pos-catalog-head {
+  padding: 1rem 1.25rem 0;
+}
+.pos-products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.6rem;
+  padding: 0 1.25rem 1.25rem;
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
+}
+.pos-product {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.75rem 0.8rem;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.pos-product:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.pos-product:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.pos-product:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.pos-product-name {
+  font-weight: 600;
+  line-height: 1.25;
+}
+.pos-product-price {
+  margin-top: auto;
+  padding-top: 0.25rem;
+  font-size: 1.05rem;
+}
+.pos-cart {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.pos-cart h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.pos-cart .card-head {
+  margin-bottom: 0;
+}
+.pos-empty {
+  margin: 0;
+  padding: 1.25rem 0;
+  text-align: center;
+}
+.pos-lines {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.pos-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.pos-line-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pos-qty {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.pos-qty input {
+  width: 3.2rem;
+  padding: 0.3rem 0.35rem;
+  text-align: center;
+}
+.pos-totals {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+.pos-totals > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.pos-totals input {
+  width: 8rem;
+  padding: 0.3rem 0.5rem;
+  text-align: right;
+}
+.pos-total {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-strong);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.pos-methods {
+  width: 100%;
+}
+.pos-methods button {
+  flex: 1;
+}
+.receipt {
+  display: grid;
+  gap: 0.75rem;
+}
+.receipt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.receipt-lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+.receipt-lines td {
+  padding: 0.4rem 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.receipt-lines tfoot td {
+  border-bottom: none;
+  padding: 0.2rem 0;
+}
+.receipt-total td {
+  padding-top: 0.45rem !important;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.table-click tbody tr {
+  cursor: pointer;
+}
+.table-click tbody tr:hover {
+  background: var(--surface-2);
+}
+.row-muted td {
+  color: var(--muted);
+}
+.input-sm {
+  width: 9rem;
+  padding: 0.35rem 0.5rem;
+}
+
 /* ---------- Support chat ---------- */
 
 .support-fab {

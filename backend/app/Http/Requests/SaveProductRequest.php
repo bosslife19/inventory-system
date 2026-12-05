@@ -63,6 +63,8 @@ class SaveProductRequest extends FormRequest
             'max_stock_level' => [$required, 'integer', 'min:0', 'max:10000000'],
             /** The Emergency Order Point (EOP): below the minimum; alerts fire when usable stock reaches it. */
             'reorder_level' => [$required, 'integer', 'min:0', 'max:10000000'],
+            /** Point-of-sale price, whole naira per unit; empty = not sold (a facility may set its own). */
+            'selling_price' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             /** false retires it: hidden from entry forms, history kept. */
             'is_active' => ['sometimes', 'boolean'],
         ];

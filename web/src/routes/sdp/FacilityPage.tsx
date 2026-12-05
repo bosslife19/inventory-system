@@ -1,4 +1,4 @@
-import { Activity, AlertOctagon, ArrowLeft, Building2, ClipboardList, Gauge, Lock, MapPin, Package, PackageX, Plus, Send, TrendingDown, Truck } from 'lucide-react'
+import { Activity, AlertOctagon, ArrowLeft, Building2, ClipboardList, Gauge, Lock, MapPin, Package, PackageX, Plus, Send, ShoppingCart, TrendingDown, Truck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AlertList } from '../../components/alerts/AlertList'
@@ -148,6 +148,11 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
           <Link to={deliveriesHref} className="btn btn-ghost">
             <Truck size={18} /> Delivery notes
           </Link>
+          {!isStore && (
+            <Link to={user.role === 'sdp_staff' ? '/pos' : `/facilities/${facilityId}/pos`} className="btn btn-ghost">
+              <ShoppingCart size={18} /> {canRecord ? 'Point of sale' : 'Sales'}
+            </Link>
+          )}
           {canRequest &&
             (supplyChain ? (
               <button type="button" className="btn btn-ghost" onClick={() => setRequesting(true)}>

@@ -1,13 +1,13 @@
 import * as Crypto from 'expo-crypto';
 import { useSyncExternalStore } from 'react';
 
-import { formatDate, formatQty, transactionLabel } from './format';
 import { storage } from './storage';
-import type { FulfilBody, NewDeliveryNote, NewDispatch, NewReorderRequest, NewStockTransaction } from './types';
+import { formatDate, formatNaira, formatQty, transactionLabel } from './format';
+import type { FulfilBody, NewDeliveryNote, NewDispatch, NewReorderRequest, NewSale, NewStockTransaction } from './types';
 
 /**
- * The outbox: Stock Card entries, delivery notes, reorder requests, starting AMCs, and a store's
- * dispatches and fulfilled requests made on this device
+ * The outbox: Stock Card entries, delivery notes, reorder requests, starting AMCs, point-of-sale
+ * sales, and a store's dispatches and fulfilled requests made on this device
  * and not yet accepted by the server (mobile/CLAUDE.md rule 1). Everything
  * is written here first, online or not, then sync.ts sends them one by one.
  *
@@ -39,6 +39,7 @@ export type OutboxItem = Base &
     | { kind: 'amc'; productId: number; body: EnteredAmc; productName: string; unit: string }
     | { kind: 'dispatch'; body: NewDispatch; destinationName: string }
     | { kind: 'fulfil'; requestId: number; requestNumber: string; body: FulfilBody; requesterName: string }
+    | { kind: 'sale'; body: NewSale; total: number }
   );
 
 type NewItem =
@@ -47,7 +48,9 @@ type NewItem =
   | { kind: 'reorder_request'; facilityId: number; body: NewReorderRequest; supplierName: string }
   | { kind: 'amc'; facilityId: number; productId: number; body: EnteredAmc; productName: string; unit: string }
   | { kind: 'dispatch'; facilityId: number; body: NewDispatch; destinationName: string }
-  | { kind: 'fulfil'; facilityId: number; requestId: number; requestNumber: string; body: FulfilBody; requesterName: string };
+  | { kind: 'fulfil'; facilityId: number; requestId: number; requestNumber: string; body: FulfilBody; requesterName: string }
+  /** total: what the till showed (display only — the server prices the sale). */
+  | { kind: 'sale'; facilityId: number; body: NewSale; total: number };
 
 /** A starting AMC to set, or null to clear the one entered (reorder suggestions go back to the computed AMC). */
 export interface EnteredAmc {
@@ -159,6 +162,13 @@ export function describe(item: OutboxItem): { title: string; detail: string; fig
     };
   }
   const n = item.body.items.length;
+  if (item.kind === 'sale') {
+    return {
+      title: `Sale${item.body.customer_name ? ` · ${item.body.customer_name}` : ''}`,
+      detail: `${formatDate(item.createdAt.slice(0, 10))} · ${n} product${n === 1 ? '' : 's'}`,
+      figure: formatNaira(item.total),
+    };
+  }
   if (item.kind === 'dispatch') {
     return {
       title: `Dispatch · ${item.destinationName}`,

@@ -84,6 +84,8 @@ export function formatShortDate(iso: string): string {
 
 export const formatQty = (n: number) => n.toLocaleString('en-NG');
 
+export const formatNaira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
+
 /**
  * A history row's figure, as in the web Stock Card's columns: +/− quantity,
  * or for a physical inventory the shortfall (−) / surplus (+) it found.

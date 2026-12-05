@@ -65,6 +65,8 @@ export async function flushOutbox(): Promise<void> {
           await unwrap(
             api.POST('/reorder-requests/{reorderRequest}/fulfil', { params: { path: { reorderRequest: item.requestId } }, body: item.body }),
           );
+        } else if (item.kind === 'sale') {
+          await unwrap(api.POST('/facilities/{facility}/sales', { params, body: item.body }));
         } else if (item.kind === 'reorder_request') {
           await unwrap(api.POST('/facilities/{facility}/reorder-requests', { params, body: item.body }));
         } else {

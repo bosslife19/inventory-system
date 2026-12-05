@@ -1160,6 +1160,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/facilities/{facility}/sale-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The till's product list: every active product in the catalog, by name,
+         *     with this facility's price (its own, else the catalog's; null = not
+         *     for sale yet) and how much is in stock unexpired
+         */
+        get: operations["sale.items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facility}/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The facility's sales, newest first */
+        get: operations["sale.index"];
+        put?: never;
+        /**
+         * Ring up a sale: each line is issued off the Stock Card at the
+         *     facility's price. 201 with the receipt; 200 with the sale already
+         *     made when client_reference repeats one
+         */
+        post: operations["sale.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facility}/sales-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Takings for a period (default today): completed sales only, by payment method and by product (top 10) */
+        get: operations["sale.summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{sale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sale.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{sale}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a sale: its stock goes back on the Stock Card (adjustment_in); the sale stays, voided */
+        post: operations["sale.void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facility}/product-prices/{product}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set this facility's own selling price for a product, in place of the catalog's */
+        put: operations["sale.setPrice"];
+        post?: never;
+        /** Drop this facility's own price; the catalog's applies again */
+        delete: operations["sale.clearPrice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/states": {
         parameters: {
             query?: never;
@@ -1919,6 +2030,17 @@ export interface components {
             facility_count: number;
             created_at: string | null;
         };
+        /**
+         * PaymentMethod
+         * @description How a point-of-sale customer paid. The app records it; it takes no money itself.
+         *     | |
+         *     |---|
+         *     | `cash` <br/>  |
+         *     | `card` <br/> A card on the facility's own POS terminal. |
+         *     | `transfer` <br/>  |
+         * @enum {string}
+         */
+        PaymentMethod: "cash" | "card" | "transfer";
         /** PaymentResource */
         PaymentResource: {
             id: number;
@@ -2021,6 +2143,8 @@ export interface components {
             min_stock_level: number;
             max_stock_level: number;
             reorder_level: number;
+            /** @description Point-of-sale price, whole naira per unit; null = not sold unless a facility sets its own. */
+            selling_price: number | null;
             is_active: boolean;
             /** @description Who added it (may edit it, as may admins); null for seeded products. */
             created_by: number | null;
@@ -2149,6 +2273,64 @@ export interface components {
             /** @description Max stock minus usable stock, never negative. */
             suggested_quantity: number;
         };
+        /** SaleCollection */
+        SaleCollection: components["schemas"]["SaleResource"][];
+        /** SaleResource */
+        SaleResource: {
+            id: number;
+            facility_id: number;
+            /** @description SALE-000123: also the voucher number on the Stock Card rows it posted. */
+            sale_no: string | null;
+            sold_at: string;
+            sold_by: {
+                id: number;
+                name: string;
+            } | null;
+            customer_name: string | null;
+            payment_method: components["schemas"]["PaymentMethod"];
+            subtotal: number;
+            discount: number;
+            total: number;
+            /** @description Cash handed over; null when not recorded. */
+            amount_tendered: number | null;
+            change_due: number;
+            /** @description POS terminal slip or transfer reference. */
+            payment_reference: string | null;
+            notes: string | null;
+            status: components["schemas"]["SaleStatus"];
+            voided_at: string | null;
+            voided_by: {
+                id: number;
+                name: string;
+            } | null;
+            void_reason: string | null;
+            items: {
+                id: number;
+                product: {
+                    id: number;
+                    name: string;
+                    sku: string;
+                    unit_of_measure: string;
+                };
+                batch: {
+                    batch_no: string;
+                    expiry_date: string;
+                } | null;
+                quantity: number;
+                unit_price: number;
+                line_total: number;
+            }[];
+            created_at: string | null;
+        };
+        /**
+         * SaleStatus
+         * @description | |
+         *     |---|
+         *     | `completed` <br/>  |
+         *     | `voided` <br/> Cancelled after the fact: kept, with its stock put back on the Stock Card. |
+         * @enum {string}
+         */
+        SaleStatus: "completed" | "voided";
         /**
          * SaveEnteredAmcRequest
          * @description PUT /facilities/{facility}/product-amcs/{product}: the AMC this facility enters while its history is short.
@@ -2274,6 +2456,8 @@ export interface components {
             max_stock_level: number;
             /** @description The Emergency Order Point (EOP): below the minimum; alerts fire when usable stock reaches it. */
             reorder_level: number;
+            /** @description Point-of-sale price, whole naira per unit; empty = not sold (a facility may set its own). */
+            selling_price?: number | null;
             /** @description false retires it: hidden from entry forms, history kept. */
             is_active?: boolean;
         };
@@ -2389,6 +2573,36 @@ export interface components {
             items: {
                 product_id: number;
                 quantity: number;
+            }[];
+        };
+        /**
+         * StoreSaleRequest
+         * @description Shape validation for POST /facilities/{facility}/sales. Prices, stock,
+         *     batches and dates are checked by SaleService / StockLedgerService as the
+         *     sale is posted.
+         */
+        StoreSaleRequest: {
+            /**
+             * Format: date-time
+             * @description When it was rung up (ISO 8601); defaults to now. An offline phone sends its own time. Not in the future.
+             */
+            sold_at?: string | null;
+            payment_method: components["schemas"]["PaymentMethod"];
+            /** @description Cash handed over, whole naira; at least the total when given. */
+            amount_tendered?: number | null;
+            /** @description Whole naira off the whole sale. */
+            discount?: number | null;
+            customer_name?: string | null;
+            /** @description POS terminal slip or transfer reference. */
+            payment_reference?: string | null;
+            notes?: string | null;
+            /** @description Idempotency key: re-sending it returns the sale already made. */
+            client_reference?: string | null;
+            items: {
+                product_id: number;
+                quantity: number;
+                /** @description Optional even for batch-tracked products: without it, the batches expiring soonest are sold first. */
+                batch_no?: string | null;
             }[];
         };
         /**
@@ -5121,6 +5335,314 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
+        };
+    };
+    "sale.items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The facility ID */
+                facility: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            product: {
+                                id: number;
+                                name: string;
+                                sku: string;
+                                category: string;
+                                unit_of_measure: string;
+                                requires_batch_tracking: boolean;
+                            };
+                            price: number | null;
+                            /** @enum {string|null} */
+                            price_source: "facility" | "catalog" | null;
+                            catalog_price: number | null;
+                            quantity_available: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "sale.index": {
+        parameters: {
+            query?: {
+                /** @description First day (Y-m-d, Lagos time). */
+                date_from?: string | null;
+                /** @description Last day (Y-m-d, Lagos time). */
+                date_to?: string | null;
+                status?: components["schemas"]["SaleStatus"] | null;
+                /** @description Sale number or customer name contains. */
+                q?: string | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description The facility ID */
+                facility: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `SaleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SaleCollection"];
+                        meta: {
+                            pagination: {
+                                current_page: number;
+                                /** @description Number of items shown per page. */
+                                per_page: number;
+                                /** @description Total number of items being paginated. */
+                                total: number;
+                                last_page: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "sale.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The facility ID */
+                facility: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreSaleRequest"];
+            };
+        };
+        responses: {
+            /** @description `SaleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SaleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "sale.summary": {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The facility ID */
+                facility: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            date_from: string;
+                            date_to: string;
+                            sales: number;
+                            voided: number;
+                            items_sold: number;
+                            subtotal: number;
+                            discounts: number;
+                            total: number;
+                            by_method: {
+                                cash: number;
+                                card: number;
+                                transfer: number;
+                            };
+                            top_products: {
+                                product_id: number;
+                                name: string;
+                                quantity: number;
+                                total: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "sale.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sale ID */
+                sale: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `SaleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SaleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "sale.void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sale ID */
+                sale: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why (wrong item, customer returned it…); shown on the Stock Card row. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description `SaleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SaleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "sale.setPrice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The facility ID */
+                facility: number;
+                /** @description The product ID */
+                product: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Whole naira per unit. */
+                    price: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            product_id: number;
+                            /** @description The price in force here; null = not for sale. */
+                            price: string;
+                            /** @enum {string|null} */
+                            price_source: "facility" | "catalog" | null;
+                            catalog_price: number | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "sale.clearPrice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The facility ID */
+                facility: number;
+                /** @description The product ID */
+                product: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
         };
     };
     "state.index": {

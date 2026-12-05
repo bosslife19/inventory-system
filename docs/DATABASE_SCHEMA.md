@@ -107,7 +107,7 @@ unique on `(state_id, name)`
 ## Product catalog
 
 **products**
-`id, organization_id (fk), name, sku, category, unit_of_measure (enum: piece|tablet|capsule|sachet|ampoule|vial|bottle|tube|pair|roll|pack|box|carton|bag|kit), pack_size (nullable — pieces in each unit; required for pack|box|carton|bag|kit), requires_batch_tracking (bool), requires_cold_chain (bool), min_stock_level, max_stock_level, reorder_level (the Excel "EOP"), is_active, created_by (nullable fk users), created_at, updated_at`
+`id, organization_id (fk), name, sku, category, unit_of_measure (enum: piece|tablet|capsule|sachet|ampoule|vial|bottle|tube|pair|roll|pack|box|carton|bag|kit), pack_size (nullable — pieces in each unit; required for pack|box|carton|bag|kit), requires_batch_tracking (bool), requires_cold_chain (bool), min_stock_level, max_stock_level, reorder_level (the Excel "EOP"), selling_price (nullable unsigned int: whole naira per unit, the point-of-sale price), is_active, created_by (nullable fk users), created_at, updated_at`
 
 > Every Stock Card quantity for a product counts `unit_of_measure`s. Any level may add a
 > product (`created_by`); admins and the creator may edit it. Levels read
@@ -190,6 +190,21 @@ NULLs are distinct in unique indexes, which would allow duplicate rows for non-b
 > receiver's note as a draft. Confirming posts the receipts as above
 > (counterparty = the sender store). Rejecting posts each line back onto the
 > sender's card as a `receipt` from "<receiver> (returned)".
+
+## Point of sale (SDPs selling over the counter)
+
+**facility_product_prices** (a facility's own selling price, in place of the catalog's)
+`id, facility_id (fk), product_id (fk), price (unsigned int, whole naira), updated_by (nullable fk users), created_at, updated_at` — unique (facility_id, product_id)
+
+**sales**
+`id, facility_id (fk), sale_no (SALE-000123), sold_at (datetime, UTC), sold_by (nullable fk users), customer_name (nullable), payment_method (cash|card|transfer), subtotal, discount, total, amount_tendered (nullable), change_due (all whole naira), payment_reference (nullable), notes (nullable), status (completed|voided), voided_at, voided_by, void_reason (nullable), client_reference (nullable; unique per facility), created_at, updated_at`
+
+**sale_items**
+`id, sale_id (fk), product_id (fk), batch_id (nullable fk), quantity, unit_price, line_total (whole naira), stock_transaction_id (the issue it posted), void_transaction_id (nullable: the adjustment_in a void posted), created_at, updated_at`
+
+> Sales add the money side only; stock moves through `stock_transactions`
+> like everything else (`issue` per line, voucher = `sale_no`). A void
+> never deletes: it posts an `adjustment_in` per line and marks the sale.
 
 ## Reorder requests (requisitions up the chain)
 

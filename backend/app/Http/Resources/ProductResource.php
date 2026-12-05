@@ -24,6 +24,8 @@ class ProductResource extends JsonResource
             'min_stock_level' => $this->min_stock_level,
             'max_stock_level' => $this->max_stock_level,
             'reorder_level' => $this->reorder_level,
+            /** Point-of-sale price, whole naira per unit; null = not sold unless a facility sets its own. */
+            'selling_price' => $this->selling_price,
             'is_active' => $this->is_active,
             /** Who added it (may edit it, as may admins); null for seeded products. */
             'created_by' => $this->created_by,

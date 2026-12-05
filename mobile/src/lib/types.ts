@@ -69,3 +69,10 @@ export type RollupSummary = Pick<LgaSummary, 'child_count' | 'facility_count' | 
   children: FacilityStockSummary[] | AreaStockSummary[];
 };
 export type SupportMessage = Schemas['SupportMessageResource'];
+
+// Point of sale (docs/API_CONTRACT.md: Point of sale)
+export type Sale = Schemas['SaleResource'];
+export type NewSale = Schemas['StoreSaleRequest'];
+export type PaymentMethod = Schemas['PaymentMethod'];
+export type SaleItemOption = Json<'/facilities/{facility}/sale-items'>['data'][number];
+export type SalesSummary = Json<'/facilities/{facility}/sales-summary'>['data'];

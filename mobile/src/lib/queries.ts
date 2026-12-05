@@ -452,3 +452,48 @@ export function useMarkSupportRead() {
     onSuccess: () => queryClient.setQueryData(['support', 'unread'], 0),
   });
 }
+
+/** The till's product list: price here and unexpired stock. Kept an hour so the till still works after losing signal. */
+export function useSaleItems(facilityId: number) {
+  return useQuery({
+    queryKey: ['sale-items', facilityId],
+    queryFn: async () =>
+      (await unwrap(api.GET('/facilities/{facility}/sale-items', { params: { path: { facility: facilityId } } }))).data,
+    staleTime: 60_000,
+    gcTime: 60 * 60_000,
+  });
+}
+
+/** One day's sales here (Lagos date), newest first, and its takings. */
+export function useSalesForDay(facilityId: number, date: string) {
+  return useQuery({
+    queryKey: ['sales', facilityId, date],
+    queryFn: () =>
+      unwrap(
+        api.GET('/facilities/{facility}/sales', {
+          params: { path: { facility: facilityId }, query: { date_from: date, date_to: date, per_page: 100 } },
+        }),
+      ),
+  });
+}
+
+export function useSalesSummary(facilityId: number, date: string) {
+  return useQuery({
+    queryKey: ['sales-summary', facilityId, date],
+    queryFn: async () =>
+      (
+        await unwrap(
+          api.GET('/facilities/{facility}/sales-summary', { params: { path: { facility: facilityId }, query: { date_from: date, date_to: date } } }),
+        )
+      ).data,
+  });
+}
+
+export function useVoidSale() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) =>
+      (await unwrap(api.POST('/sales/{sale}/void', { params: { path: { sale: id } }, body: { reason } }))).data,
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
