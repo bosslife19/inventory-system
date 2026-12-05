@@ -70,7 +70,7 @@ export function DeliveryNotesPage({ facilityId, user }: { facilityId: number; us
                 <Plus size={18} /> New delivery note
               </button>
             ) : (
-              <LockedAction feature="delivery_scanning" label="New delivery note" icon={<Plus size={18} />} />
+              <LockedAction label="New delivery note" icon={<Plus size={18} />} />
             )}
           </div>
         )}

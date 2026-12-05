@@ -73,12 +73,14 @@ export async function flushOutbox(): Promise<void> {
         await removeItem(item.id);
         synced++;
       } catch (err) {
-        if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 429) {
+        // The plan has ended (read-only): keep everything queued for when it's paid for.
+        const expired = err instanceof ApiError && err.code === 'subscription_expired';
+        if (err instanceof ApiError && !expired && err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 429) {
           const first = Object.values(err.errors)[0]?.[0];
           await updateItem(item.id, { status: 'failed', error: first ?? err.message });
           continue;
         }
-        // Offline, server down, or session expired: keep it and stop for now.
+        // Offline, server down, session or plan expired: keep it and stop for now.
         await updateItem(item.id, { status: 'pending' });
         break;
       }

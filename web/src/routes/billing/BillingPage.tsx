@@ -7,9 +7,16 @@ import { useBillingPayments, useBillingPlans, useCheckout, useVerifyPayment } fr
 import { formatDate, formatNaira, formatQty } from '../../lib/format'
 import type { Checkout, Payment, PlanTier, User } from '../../lib/types'
 
-const MONTHS: Checkout['months'][] = [1, 3, 6, 12]
+type Cycle = Checkout['billing_cycle']
 
-const months = (n: number) => (n === 1 ? '1 month' : `${n} months`)
+const CYCLES: { value: Cycle; label: string }[] = [
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'annual', label: 'Annually' },
+]
+
+/** What a year costs against twelve months, as a whole percent saved (0 when it isn't cheaper). */
+const annualSaving = (tier: PlanTier) =>
+  Math.max(0, Math.round((1 - tier.annual_price / (tier.monthly_price * 12)) * 100))
 
 /**
  * The organization's plan and paying for it through Paystack (admins;
@@ -22,14 +29,14 @@ export function BillingPage({ user }: { user: User }) {
   const plans = useBillingPlans()
   const payments = useBillingPayments()
   const checkout = useCheckout()
-  const [term, setTerm] = useState<Checkout['months']>(1)
+  const [cycle, setCycle] = useState<Cycle>('monthly')
   const [paying, setPaying] = useState<number | null>(null)
   const noEndDate = o.plan === 'paid' && o.paid_until === null
 
   function pay(tier: PlanTier) {
     setPaying(tier.id)
     checkout.mutate(
-      { plan_tier_id: tier.id, months: term },
+      { plan_tier_id: tier.id, billing_cycle: cycle },
       {
         onSuccess: (res) => window.location.assign(res.authorization_url),
         onError: () => setPaying(null),
@@ -60,10 +67,10 @@ export function BillingPage({ user }: { user: User }) {
               differ in how many facilities and accounts you can have.
             </p>
           </div>
-          <div className="segmented" role="group" aria-label="Pay for">
-            {MONTHS.map((m) => (
-              <button key={m} type="button" aria-pressed={term === m} onClick={() => setTerm(m)}>
-                {months(m)}
+          <div className="segmented" role="group" aria-label="Billing cycle">
+            {CYCLES.map((c) => (
+              <button key={c.value} type="button" aria-pressed={cycle === c.value} onClick={() => setCycle(c.value)}>
+                {c.label}
               </button>
             ))}
           </div>
@@ -87,7 +94,7 @@ export function BillingPage({ user }: { user: User }) {
               <TierCard
                 key={tier.id}
                 tier={tier}
-                term={term}
+                cycle={cycle}
                 user={user}
                 disabled={noEndDate || checkout.isPending}
                 busy={checkout.isPending && paying === tier.id}
@@ -103,8 +110,9 @@ export function BillingPage({ user }: { user: User }) {
           </p>
         )}
         <p className="muted small" style={{ margin: '1rem 0 0' }}>
-          Paying for the plan you’re on adds the months after its current end date. Switching plans starts today, and
-          the days left on your current plan are converted into days on the new one. Nothing renews automatically.
+          Paying during your free trial starts the plan the day after the trial ends. Paying for the plan you’re on adds
+          a month or a year after its current end date. Switching plans starts today, and the days left on your current
+          plan are converted into days on the new one. Nothing renews automatically.
         </p>
       </section>
 
@@ -136,7 +144,8 @@ export function BillingPage({ user }: { user: User }) {
 function CurrentPlan({ user }: { user: User }) {
   const o = user.organization!
   const limits = o.limits
-  const name = o.plan === 'free' ? 'Free' : (o.tier?.name ?? 'Paid')
+  const name = o.plan === 'trial' ? 'Free trial' : o.plan === 'expired' ? 'Ended' : (o.tier?.name ?? 'Paid')
+  const left = o.days_left === 1 ? 'last day today' : `${o.days_left} days left`
 
   return (
     <section className="card">
@@ -144,14 +153,18 @@ function CurrentPlan({ user }: { user: User }) {
         <div>
           <h2>Current plan</h2>
           <p>
-            {o.plan === 'free'
-              ? 'Stock Cards, dashboards, alerts and reports, for one facility and one account per role.'
-              : o.paid_until
-                ? `Paid to ${formatDate(o.paid_until)} — ${o.days_left === 1 ? 'last day today' : `${o.days_left} days left`}.`
-                : 'Paid, with no end date.'}
+            {o.plan === 'trial'
+              ? `Everything, with no limits, to ${o.trial_ends_at ? formatDate(o.trial_ends_at) : 'the end of the trial'} — ${left}. Choose a plan below to keep going after it.`
+              : o.plan === 'expired'
+                ? 'Your trial or plan has ended, so your organization is read-only. Choose a plan below to start recording again — nothing has been deleted.'
+                : o.paid_until
+                  ? `Paid to ${formatDate(o.paid_until)} — ${left}.`
+                  : 'Paid, with no end date.'}
           </p>
         </div>
-        <span className={`badge ${o.plan === 'free' ? 'badge-neutral' : o.renewal_due ? 'badge-warning' : 'badge-ok'}`}>
+        <span
+          className={`badge ${o.plan === 'expired' ? 'badge-critical' : o.plan === 'trial' ? 'badge-notice' : o.renewal_due ? 'badge-warning' : 'badge-ok'}`}
+        >
           {name}
         </span>
       </div>
@@ -166,7 +179,7 @@ function CurrentPlan({ user }: { user: User }) {
           label="Active accounts"
           used={limits?.accounts_in_use}
           max={limits?.max_accounts ?? null}
-          note={!limits ? 'No limit on your plan' : o.plan === 'free' ? 'One per role on the free plan' : undefined}
+          note={limits ? undefined : 'No limit on your plan'}
         />
       </div>
     </section>
@@ -205,14 +218,14 @@ function Usage({ label, used, max, note }: { label: string; used?: number; max: 
 
 function TierCard({
   tier,
-  term,
+  cycle,
   user,
   disabled,
   busy,
   onPay,
 }: {
   tier: PlanTier
-  term: number
+  cycle: Cycle
   user: User
   disabled: boolean
   busy: boolean
@@ -239,15 +252,20 @@ function TierCard({
       </div>
       {tier.description && <p className="muted small">{tier.description}</p>}
       <p className="tier-price">
-        {formatNaira(tier.monthly_price)}
-        <span> / month</span>
+        {formatNaira(cycle === 'annual' ? tier.annual_price : tier.monthly_price)}
+        <span> / {cycle === 'annual' ? 'year' : 'month'}</span>
       </p>
+      {cycle === 'annual' ? (
+        annualSaving(tier) > 0 && <p className="tier-saving">Save {annualSaving(tier)}% on twelve monthly payments</p>
+      ) : (
+        <p className="muted small tier-alt">or {formatNaira(tier.annual_price)} a year</p>
+      )}
       <ul className="tier-limits">
         <li>
           {tier.max_facilities === null ? 'Unlimited facilities' : `Up to ${formatQty(tier.max_facilities)} facilities`}
         </li>
         <li>{tier.max_accounts === null ? 'Unlimited accounts' : `Up to ${formatQty(tier.max_accounts)} accounts`}</li>
-        <li>Every paid feature</li>
+        <li>Every feature</li>
       </ul>
       {over.length > 0 && (
         <p className="tier-warning">
@@ -257,11 +275,14 @@ function TierCard({
       )}
       <div className="tier-foot">
         <span className="muted small">
-          {months(term)}: <strong className="tier-total">{formatNaira(tier.monthly_price * term)}</strong>
+          {cycle === 'annual' ? '12 months' : '1 month'}:{' '}
+          <strong className="tier-total">
+            {formatNaira(cycle === 'annual' ? tier.annual_price : tier.monthly_price)}
+          </strong>
         </span>
         <button type="button" className="btn btn-primary" disabled={disabled} onClick={onPay}>
           {busy ? <Loader2 size={16} className="spin" /> : <CreditCard size={16} />}{' '}
-          {current ? 'Renew' : o.plan === 'paid' ? 'Switch' : 'Upgrade'}
+          {current ? 'Renew' : o.plan === 'paid' ? 'Switch' : 'Subscribe'}
         </button>
       </div>
     </article>

@@ -38,14 +38,15 @@ export interface SignUp {
   password_confirmation: string
 }
 
-/** Self sign-up: a new organization on the free plan, with you as its admin, signed in straight away. */
+/** Self sign-up: a new organization on a 30-day trial, with you as its admin, signed in straight away. */
 export function useRegister() {
   const queryClient = useQueryClient()
   const setToken = useAuthStore((s) => s.setToken)
 
   return useMutation({
     mutationFn: async ({ phone, ...details }: SignUp) =>
-      (await unwrap(api.POST('/auth/register', { body: { ...details, phone: phone || null, device_name: 'web' } }))).data,
+      (await unwrap(api.POST('/auth/register', { body: { ...details, phone: phone || null, device_name: 'web' } })))
+        .data,
     onSuccess: ({ token, user }) => {
       queryClient.setQueryData(['me', token], user)
       setToken(token)

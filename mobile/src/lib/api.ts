@@ -39,12 +39,15 @@ api.use(auth);
 export class ApiError extends Error {
   readonly status: number;
   readonly errors: Record<string, string[]>;
+  /** Machine-readable reason, when the API gives one (e.g. subscription_expired). */
+  readonly code?: string;
 
   constructor(status: number, body: unknown) {
-    const b = (body ?? {}) as { message?: string; errors?: Record<string, string[]> };
+    const b = (body ?? {}) as { message?: string; errors?: Record<string, string[]>; code?: string };
     super(b.message ?? `Request failed (${status})`);
     this.status = status;
     this.errors = b.errors ?? {};
+    this.code = b.code;
   }
 }
 

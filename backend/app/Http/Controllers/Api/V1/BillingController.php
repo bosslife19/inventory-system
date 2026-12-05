@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * Paying for a plan tier through Paystack (web only), by the
+ * Paying for a plan tier, monthly or annually, through Paystack (web only), by the
  * organization's admins: the tiers on offer, a checkout, checking how it
  * went on the way back, and the organization's payment history.
  */
@@ -47,7 +47,7 @@ class BillingController extends Controller
      */
     public function checkout(CheckoutRequest $request, BillingService $billing): JsonResponse
     {
-        [$payment, $url] = $billing->checkout($request->user(), PlanTier::findOrFail($request->validated('plan_tier_id')), $request->integer('months'));
+        [$payment, $url] = $billing->checkout($request->user(), PlanTier::findOrFail($request->validated('plan_tier_id')), $request->validated('billing_cycle'));
 
         return response()->json([
             'data' => PaymentResource::make($payment->load(['tier', 'user'])),

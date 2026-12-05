@@ -1,4 +1,4 @@
-import { BadgeCheck, Building, CalendarClock, ChevronRight, Plus } from 'lucide-react'
+import { BadgeCheck, Building, CalendarClock, ChevronRight, Hourglass, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TemporaryPassword } from '../../components/admin/TemporaryPassword'
@@ -20,7 +20,8 @@ export function OrganizationsPage() {
 
   const rows = organizations.data ?? []
   const paid = rows.filter((o) => o.effective_plan === 'paid' && o.is_active).length
-  const due = rows.filter((o) => o.days_left !== null && o.days_left <= 14).length
+  const trials = rows.filter((o) => o.effective_plan === 'trial' && o.is_active).length
+  const due = rows.filter((o) => o.effective_plan === 'paid' && o.days_left !== null && o.days_left <= 14).length
 
   return (
     <div className="stack">
@@ -40,6 +41,7 @@ export function OrganizationsPage() {
       <div className="kpi-grid">
         <KpiTile label="Organizations" value={organizations.isPending ? '—' : rows.length} icon={Building} tone="primary" />
         <KpiTile label="On the paid plan" value={organizations.isPending ? '—' : paid} icon={BadgeCheck} />
+        <KpiTile label="On a free trial" value={organizations.isPending ? '—' : trials} icon={Hourglass} />
         <KpiTile label="Renewal due" value={organizations.isPending ? '—' : due} sub="Paid plans ending within 14 days" icon={CalendarClock} />
       </div>
 

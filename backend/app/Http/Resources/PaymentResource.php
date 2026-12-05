@@ -20,6 +20,9 @@ class PaymentResource extends JsonResource
             'reference' => $this->reference,
             /** @var array{id: int, name: string} */
             'plan_tier' => ['id' => $this->plan_tier_id, 'name' => $this->tier->name],
+            /** @var 'monthly'|'annual' */
+            'billing_cycle' => $this->billing_cycle,
+            /** Months it paid for: 1 (monthly) or 12 (annual). */
             'months' => $this->months,
             /**
              * Naira (amount_kobo / 100).

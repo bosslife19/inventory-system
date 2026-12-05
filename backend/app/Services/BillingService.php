@@ -19,13 +19,15 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Organizations paying for a plan tier through Paystack (web only). An
- * admin starts a checkout for a tier and 1–12 months; Paystack takes the
+ * admin starts a checkout for a tier, monthly or annually (the tier's own
+ * annual price); Paystack takes the
  * money and sends them back. The payment is then settled from Paystack's
  * own record of it — on the redirect back (verify) or the webhook,
  * whichever comes first; settling twice changes nothing.
  *
  * A successful payment puts the organization on the paid plan in that tier:
- * the same tier is extended from its current last day; a different one
+ * paying during the trial starts the day after it ends (the trial's days
+ * aren't lost); the same tier is extended from its current last day; a different one
  * starts today, with the days left on the old tier converted at the two
  * tiers' prices and added on. A paid plan the owner set without a tier
  * keeps its days, and the new tier follows them.
@@ -35,7 +37,7 @@ class BillingService
     public function __construct(private readonly PaystackClient $paystack) {}
 
     /** @return array{Payment, string} the pending payment and the Paystack checkout URL to send the admin to */
-    public function checkout(User $admin, PlanTier $tier, int $months): array
+    public function checkout(User $admin, PlanTier $tier, string $cycle): array
     {
         $organization = $admin->organization;
         if ($organization->effectivePlan() === Plan::Paid && $organization->paid_until === null) {
@@ -47,8 +49,9 @@ class BillingService
             'plan_tier_id' => $tier->id,
             'user_id' => $admin->id,
             'reference' => 'SUB-'.$organization->id.'-'.Str::upper(Str::random(12)),
-            'months' => $months,
-            'amount_kobo' => $tier->priceKobo($months),
+            'billing_cycle' => $cycle,
+            'months' => Payment::CYCLES[$cycle],
+            'amount_kobo' => $tier->priceKobo($cycle),
         ]);
 
         try {
@@ -56,7 +59,7 @@ class BillingService
                 'organization_id' => $organization->id,
                 'organization' => $organization->name,
                 'plan' => $tier->name,
-                'months' => $months,
+                'billing_cycle' => $cycle,
                 'payment_id' => $payment->id,
             ]);
         } catch (PaystackException $e) {
@@ -126,8 +129,7 @@ class BillingService
             $organization->update(['plan' => Plan::Paid, 'plan_tier_id' => $payment->plan_tier_id, 'paid_until' => $end]);
 
             $naira = number_format($payment->amount_kobo / 100);
-            $months = $payment->months === 1 ? '1 month' : "{$payment->months} months";
-            AuditLog::record('organization.paid', "₦{$naira} paid for the {$payment->tier->name} plan, {$months}, to {$end->toDateString()} (ref {$payment->reference})",
+            AuditLog::record('organization.paid', "₦{$naira} paid for the {$payment->tier->name} plan, {$payment->billing_cycle}, to {$end->toDateString()} (ref {$payment->reference})",
                 $payment, actor: $payment->user);
 
             // The receipt goes to the admin who paid, once this commits.
@@ -147,10 +149,13 @@ class BillingService
     private function period(Organization $organization, Payment $payment): array
     {
         $today = Organization::today();
-        $daysLeft = $organization->daysLeft() ?? 0; // 0 on the free plan or a lapsed one
+        $daysLeft = $organization->daysLeft() ?? 0; // 0 once expired
         $credit = 0;
 
-        if ($daysLeft > 0 && ($organization->plan_tier_id === $payment->plan_tier_id || $organization->plan_tier_id === null)) {
+        if ($daysLeft > 0 && $organization->effectivePlan() === Plan::Trial) {
+            // Paying during the trial: the paid days follow on from its last one.
+            $start = CarbonImmutable::parse($organization->trial_ends_at->toDateString(), $today->getTimezone())->addDay();
+        } elseif ($daysLeft > 0 && ($organization->plan_tier_id === $payment->plan_tier_id || $organization->plan_tier_id === null)) {
             // The same tier, or an owner-set paid plan: carry on from its last day.
             $start = CarbonImmutable::parse($organization->paid_until->toDateString(), $today->getTimezone())->addDay();
         } else {

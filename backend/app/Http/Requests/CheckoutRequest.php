@@ -24,11 +24,11 @@ class CheckoutRequest extends FormRequest
             /** A tier on offer (GET /billing/plans). */
             'plan_tier_id' => ['required', 'integer', Rule::exists('plan_tiers', 'id')->where('is_active', true)],
             /**
-             * How many months to pay for.
+             * Pay for a month, or a year at the tier's annual price.
              *
-             * @var 1|3|6|12
+             * @var 'monthly'|'annual'
              */
-            'months' => ['required', 'integer', Rule::in(Payment::MONTHS)],
+            'billing_cycle' => ['required', 'string', Rule::in(array_keys(Payment::CYCLES))],
         ];
     }
 

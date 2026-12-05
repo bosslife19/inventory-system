@@ -187,16 +187,31 @@ function FacilityHome() {
           </>
         )}
 
-        {plan?.renewal_due && plan.days_left !== null && (
-          <Card style={[styles.banner, { backgroundColor: c.warningSoft, borderColor: c.warningSoft }]}>
-            <IconChip icon={Clock3} tone="warning" size={38} />
+        {plan?.plan === 'expired' ? (
+          <Card style={[styles.banner, { backgroundColor: c.criticalSoft, borderColor: c.criticalSoft }]}>
+            <IconChip icon={Clock3} tone="critical" size={38} />
             <View style={{ flex: 1 }}>
-              <Text variant="label">Paid plan ends {plan.days_left === 1 ? 'today' : `in ${plan.days_left} days`}</Text>
+              <Text variant="label">Your organization’s plan has ended</Text>
               <Text variant="caption" tone="muted">
-                Scanning, dispatches, reorder requests and push pause after that — your Stock Card keeps working.
+                It’s read-only until it’s paid for: you can view everything, and anything you record waits on this phone until then.
               </Text>
             </View>
           </Card>
+        ) : (
+          plan?.renewal_due &&
+          plan.days_left !== null && (
+            <Card style={[styles.banner, { backgroundColor: c.warningSoft, borderColor: c.warningSoft }]}>
+              <IconChip icon={Clock3} tone="warning" size={38} />
+              <View style={{ flex: 1 }}>
+                <Text variant="label">
+                  {plan.plan === 'trial' ? 'Free trial ends' : 'Plan ends'} {plan.days_left === 1 ? 'today' : `in ${plan.days_left} days`}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  After that it’s read-only until a plan is paid for on the web — nothing you record is lost.
+                </Text>
+              </View>
+            </Card>
+          )
         )}
 
         <Card onPress={() => router.push('/delivery-notes')} style={[styles.banner, toConfirm > 0 && { borderColor: c.warning }]}>

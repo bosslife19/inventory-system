@@ -105,7 +105,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Sign up: creates a new organization on the free plan with you as its
+         * Sign up: creates a new organization on a 30-day trial with you as its
          *     admin, and signs you in. A link to confirm your email is sent to it;
          *     until you use it, every other endpoint answers 403
          *     email_verification_required (`email_verified` is false)
@@ -1620,10 +1620,10 @@ export interface components {
             /** @description A tier on offer (GET /billing/plans). */
             plan_tier_id: number;
             /**
-             * @description How many months to pay for.
-             * @enum {integer}
+             * @description Pay for a month, or a year at the tier's annual price.
+             * @enum {string}
              */
-            months: 1 | 3 | 6 | 12;
+            billing_cycle: "monthly" | "annual";
         };
         /** DeliveryNoteCollection */
         DeliveryNoteCollection: components["schemas"]["DeliveryNoteResource"][];
@@ -1801,33 +1801,39 @@ export interface components {
             id: number;
             name: string;
             logo_url: string | null;
-            /** @description The plan in force today. */
+            /**
+             * @description The plan in force today; expired = read-only (402 subscription_expired) until an admin pays.
+             *     | |
+             *     |---|
+             *     | `trial` <br/> The first 30 days of a new organization: everything, no limits. |
+             *     | `paid` <br/>  |
+             *     | `expired` <br/>  |
+             */
             plan: components["schemas"]["Plan"];
-            /** @description The paid tier in force today (its limits); null on the free plan, or a paid plan without limits. */
+            /** @description The paid tier in force today (its limits); null on a trial, once expired, or on a paid plan without limits. */
             tier: {
                 id: number;
                 name: string;
                 max_facilities: number | null;
                 max_accounts: number | null;
             } | null;
-            /** @description Last day of the paid plan (Y-m-d); null = no end date, or on the free plan. */
+            /** @description Last day of the trial (Y-m-d), while it runs. */
+            trial_ends_at: string | null;
+            /** @description Last day of the paid plan (Y-m-d); null = no end date, on a trial, or once expired. */
             paid_until: string | null;
-            /** @description Days left on the paid plan, today included; null when it has no end date or isn't paid. */
+            /** @description Days left on the trial or paid plan, today included; null when it has no end date or has expired. */
             days_left: number | null;
-            /** @description True from RENEWAL_WARNING_DAYS out: clients show a "renew" notice. */
+            /** @description True from RENEWAL_WARNING_DAYS out on the paid plan, and throughout a trial: clients show a "renew" / "subscribe" notice. */
             renewal_due: boolean;
-            /** @description What the plan unlocks; anything absent answers 402 feature_unavailable. */
-            features: ("bulk_imports" | "delivery_scanning" | "multiple_accounts" | "multiple_facilities" | "push_notifications" | "supply_chain")[];
+            /** @description What the plan includes (everything on a trial or paid plan, nothing once expired); anything absent answers 402 feature_unavailable. */
+            features: ("bulk_imports" | "delivery_scanning" | "push_notifications" | "supply_chain")[];
             /**
-             * @description The plan's limits and what already uses them. Free plan: the roles
-             *     with an active account (one each) and whether the one open facility
-             *     exists. Paid tier: max_accounts (every role together) and
-             *     max_facilities, null where it has none. Null when the plan has no
-             *     limits at all. For warnings only; the API re-checks (402).
+             * @description The paid tier's limits and what already uses them: max_accounts
+             *     (every role together) and max_facilities, null where it has none.
+             *     Null when the plan has no limits at all (a trial included). For
+             *     warnings only; the API re-checks (402 plan_limit_reached).
              */
             limits: {
-                roles_in_use: ("sdp_staff" | "lga_officer" | "state_officer" | "federal_officer" | "admin")[];
-                facility_in_use: boolean;
                 max_accounts: number | null;
                 accounts_in_use: number;
                 max_facilities: number | null;
@@ -1872,7 +1878,14 @@ export interface components {
             contact_email: string | null;
             contact_phone: string | null;
             address: string | null;
-            /** @description The plan as set; see effective_plan for what applies today. */
+            /**
+             * @description The plan as set; see effective_plan for what applies today.
+             *     | |
+             *     |---|
+             *     | `trial` <br/> The first 30 days of a new organization: everything, no limits. |
+             *     | `paid` <br/>  |
+             *     | `expired` <br/>  |
+             */
             plan: components["schemas"]["Plan"];
             /** @description The paid tier (limits); null = no limits on the paid plan. */
             plan_tier_id: number | null;
@@ -1882,11 +1895,20 @@ export interface components {
                 max_facilities: number | null;
                 max_accounts: number | null;
             } | null;
+            /** @description Last day of the trial (Y-m-d). */
+            trial_ends_at: string | null;
             /** @description Last day of the paid plan (Y-m-d); null = no end date. */
             paid_until: string | null;
-            /** @description "free" once a paid plan has passed its last day. */
+            /**
+             * @description "expired" (read-only) once a trial or paid plan has passed its last day.
+             *     | |
+             *     |---|
+             *     | `trial` <br/> The first 30 days of a new organization: everything, no limits. |
+             *     | `paid` <br/>  |
+             *     | `expired` <br/>  |
+             */
             effective_plan: components["schemas"]["Plan"];
-            /** @description Days left on a paid plan with an end date, today included; null otherwise. */
+            /** @description Days left on a trial, or a paid plan with an end date, today included; null otherwise. */
             days_left: number | null;
             features: string[];
             is_active: boolean;
@@ -1905,6 +1927,9 @@ export interface components {
                 id: number;
                 name: string;
             };
+            /** @enum {string} */
+            billing_cycle: "monthly" | "annual";
+            /** @description Months it paid for: 1 (monthly) or 12 (annual). */
             months: number;
             /** @description Naira (amount_kobo / 100). */
             amount: number;
@@ -1929,9 +1954,15 @@ export interface components {
         };
         /**
          * Plan
+         * @description An organization's plan (docs/ROLES_AND_PERMISSIONS.md, "Plans"). It's set to trial or paid; expired is never stored — it's what either becomes past its last day: read-only until someone pays (EnsureSubscriptionActive).
+         *     | |
+         *     |---|
+         *     | `trial` <br/> The first 30 days of a new organization: everything, no limits. |
+         *     | `paid` <br/>  |
+         *     | `expired` <br/>  |
          * @enum {string}
          */
-        Plan: "free" | "paid";
+        Plan: "trial" | "paid" | "expired";
         /** PlanTierResource */
         PlanTierResource: {
             id: number;
@@ -1939,6 +1970,8 @@ export interface components {
             description: string | null;
             /** @description Whole naira a month. */
             monthly_price: number;
+            /** @description Whole naira a year. */
+            annual_price: number;
             /** @description Open facilities (SDPs); null = no limit. */
             max_facilities: number | null;
             /** @description Active accounts, every role together; null = no limit. */
@@ -2157,9 +2190,18 @@ export interface components {
             contact_email?: string | null;
             contact_phone?: string | null;
             address?: string | null;
-            plan: components["schemas"]["Plan"];
+            /**
+             * @description trial (everything, no limits, to trial_ends_at) or paid; either is read-only past its last day.
+             * @enum {string}
+             */
+            plan: "trial" | "paid";
             /** @description The paid tier whose limits apply; empty = no limits. Withdrawn tiers may still be set. */
             plan_tier_id?: number | null;
+            /**
+             * Format: date
+             * @description Last day of the trial (Y-m-d); empty on a trial = 30 days from today.
+             */
+            trial_ends_at?: string | null;
             /**
              * Format: date
              * @description Last day of the paid plan (Y-m-d); leave empty for no end date.
@@ -2187,6 +2229,8 @@ export interface components {
             description?: string | null;
             /** @description Whole naira a month. */
             monthly_price: number;
+            /** @description Whole naira a year, usually less than 12 months' worth. */
+            annual_price: number;
             /** @description Open facilities (SDPs); empty = no limit. */
             max_facilities?: number | null;
             /** @description Active accounts, every role together; empty = no limit. */
@@ -2401,8 +2445,11 @@ export interface components {
             organization: {
                 id: number;
                 name: string;
-                /** @enum {string} */
-                plan: "free" | "paid";
+                /**
+                 * @description The plan in force today.
+                 * @enum {string}
+                 */
+                plan: "trial" | "paid" | "expired";
             };
             /** Format: date-time */
             last_message_at: string | null;

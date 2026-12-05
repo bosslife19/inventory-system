@@ -4,13 +4,12 @@ import { Alert, Platform } from 'react-native';
 import { useUser } from './session';
 import type { Feature, User } from './types';
 
-// What the organization's plan unlocks (docs/ROLES_AND_PERMISSIONS.md, "Plans").
-// UX only: the API answers 402 feature_unavailable whatever the app shows,
-// and a queued entry that meets one is marked failed with that reason.
+// What the organization's plan includes (docs/ROLES_AND_PERMISSIONS.md, "Plans"):
+// everything on a trial or paid plan, nothing once it has expired (read-only).
+// UX only: the API answers 402 whatever the app shows; a queued entry that
+// meets subscription_expired stays queued until the plan is paid for.
 
 export const FEATURE_LABEL: Record<Feature, string> = {
-  multiple_accounts: 'More than one account per role',
-  multiple_facilities: 'More than one facility',
   supply_chain: 'Dispatches and reorder requests',
   delivery_scanning: 'Delivery note scanning',
   push_notifications: 'Push notifications',
@@ -25,18 +24,31 @@ export function useFeature(feature: Feature): boolean {
   return hasFeature(useUser(), feature);
 }
 
-export function upgradeMessage(feature: Feature): string {
-  const label = FEATURE_LABEL[feature];
-  return `${label} ${label.endsWith('s') ? 'are' : 'is'} part of the paid plan. Your Stock Card, alerts and reports keep working — ask your organization’s admin about upgrading.`;
+/** The trial or paid plan has ended: read-only until an admin pays. */
+export function isReadOnly(user: User): boolean {
+  return user.organization?.plan === 'expired';
 }
 
-function explain(feature: Feature) {
-  if (Platform.OS === 'web') window.alert(upgradeMessage(feature));
-  else Alert.alert('Paid plan', upgradeMessage(feature));
+export function upgradeMessage(feature: Feature, isAdmin = false): string {
+  const label = FEATURE_LABEL[feature];
+  const ask = isAdmin
+    ? 'choose a plan on the Billing page of the web dashboard.'
+    : 'ask your organization’s admin to subscribe.';
+  return `${label} need${label.endsWith('s') ? '' : 's'} an active plan. Your organization’s trial or plan has ended, so it’s read-only for now — nothing is lost. To carry on, ${ask}`;
+}
+
+function explain(feature: Feature, isAdmin: boolean) {
+  if (Platform.OS === 'web') window.alert(upgradeMessage(feature, isAdmin));
+  else Alert.alert('Plan ended', upgradeMessage(feature, isAdmin));
 }
 
 /** Wraps an action the plan may not include: runs it, or explains why not. */
 export function usePaidAction(feature: Feature) {
-  const allowed = useFeature(feature);
-  return useCallback((action: () => void) => () => (allowed ? action() : explain(feature)), [allowed, feature]);
+  const user = useUser();
+  const allowed = hasFeature(user, feature);
+  const isAdmin = user.role === 'admin';
+  return useCallback(
+    (action: () => void) => () => (allowed ? action() : explain(feature, isAdmin)),
+    [allowed, feature, isAdmin],
+  );
 }

@@ -69,7 +69,7 @@ it('starts an account\'s conversation with its first message and lets it poll fo
 });
 
 it('pushes the owner\'s reply to the account\'s phone, on any plan', function () {
-    Organization::query()->update(['plan' => Plan::Free]);
+    Organization::query()->update(['plan' => Plan::Trial, 'trial_ends_at' => '2020-01-01']);
     $this->sdp->update(['fcm_token' => 'kawo-phone']);
     $this->actingAs($this->sdp)->postJson('/api/v1/support/messages', ['body' => 'Hello'])->assertCreated();
 

@@ -117,10 +117,10 @@ it('never lets an organization admin make a platform owner', function () {
     ])->assertUnprocessable();
 });
 
-// ------------------------------------------------------------------ the paid plan
+// ------------------------------------------------------------------ the plan
 
-it('locks the paid features on the free plan, and leaves the Stock Card and dashboards free', function () {
-    $this->home->update(['plan' => Plan::Free]);
+it('makes an organization read-only once its trial ends, leaving the Stock Card, dashboards and reports to read', function () {
+    $this->home->update(['plan' => Plan::Trial, 'trial_ends_at' => '2026-10-01']);
     $kawo = $this->h['facilities']['kawo'];
     $lga = $this->h['lgas']['kadunaNorth'];
 
@@ -133,22 +133,22 @@ it('locks the paid features on the free plan, and leaves the Stock Card and dash
     $this->getJson("/api/v1/facilities/{$store->id}/dispatch-destinations")->assertStatus(402)->assertJsonPath('feature', 'supply_chain');
 
     $this->actingAs($this->h['users']['sdp']);
-    $this->postJson("/api/v1/facilities/{$kawo->id}/reorder-requests", [])->assertStatus(402);
-    $this->postJson("/api/v1/facilities/{$kawo->id}/delivery-notes", [])->assertStatus(402)->assertJsonPath('feature', 'delivery_scanning');
+    $this->getJson("/api/v1/facilities/{$kawo->id}/stock-transactions")->assertOk();
     $this->postJson("/api/v1/facilities/{$kawo->id}/stock-transactions", [
         'product_id' => $this->ors->id, 'transaction_type' => 'receipt', 'quantity' => 5,
         'transaction_date' => '2026-10-20', 'counterparty' => 'CMS',
-    ])->assertCreated();
+    ])->assertStatus(402)->assertJsonPath('code', 'subscription_expired');
+    $this->postJson("/api/v1/facilities/{$kawo->id}/delivery-notes", [])->assertStatus(402);
     $this->getJson("/api/v1/reports/stock-status?area=facility&id={$kawo->id}")->assertOk();
 
     $this->actingAs($this->h['users']['admin']);
     $csv = UploadedFile::fake()->createWithContent('p.csv', "product_code,name\nX,Y\n");
     $this->post('/api/v1/imports/products', ['file' => $csv, 'dry_run' => true], ['Accept' => 'application/json'])
-        ->assertStatus(402)->assertJsonPath('feature', 'bulk_imports');
+        ->assertStatus(402)->assertJsonPath('code', 'subscription_expired');
 });
 
-it('sends no push on the free plan, but still the in-app notification', function () {
-    $this->home->update(['plan' => Plan::Free]);
+it('sends no push once the plan has expired, but still the in-app notification', function () {
+    $this->home->update(['plan' => Plan::Trial, 'trial_ends_at' => '2026-10-01']);
     $this->h['users']['sdp']->update(['fcm_token' => 'kawo-phone']);
     $rec = fn (TransactionType $type, int $qty) => app(StockLedgerService::class)->record(
         $this->h['facilities']['kawo'], $this->ors, $type, $qty, CarbonImmutable::today(), $this->h['users']['admin'], counterparty: 'CMS');
@@ -159,75 +159,23 @@ it('sends no push on the free plan, but still the in-app notification', function
         ->and(UserNotification::where('user_id', $this->h['users']['sdp']->id)->whereNull('pushed_at')->count())->toBe(1);
 });
 
-it('runs a paid plan to its last day, warning before it ends, then falls back to free', function () {
+it('runs a paid plan to its last day, warning before it ends, then expires', function () {
     $this->home->update(['plan' => Plan::Paid, 'paid_until' => '2026-10-30']);
     // Each request reads the organization afresh, as a real one would.
     $me = fn () => $this->actingAs($this->h['users']['lga']->unsetRelation('organization'))->getJson('/api/v1/auth/me')->assertOk();
     $me()->assertJsonPath('data.organization.plan', 'paid')
         ->assertJsonPath('data.organization.days_left', 10)
         ->assertJsonPath('data.organization.renewal_due', true)
-        ->assertJsonPath('data.organization.features', ['bulk_imports', 'delivery_scanning', 'multiple_accounts', 'multiple_facilities', 'push_notifications', 'supply_chain']);
+        ->assertJsonPath('data.organization.features', ['bulk_imports', 'delivery_scanning', 'push_notifications', 'supply_chain']);
 
     $this->home->update(['paid_until' => '2026-12-31']);
     $me()->assertJsonPath('data.organization.renewal_due', false);
 
     CarbonImmutable::setTestNow('2027-01-01 08:00:00'); // Lagos: the day after
-    $me()->assertJsonPath('data.organization.plan', 'free')
+    $me()->assertJsonPath('data.organization.plan', 'expired')
         ->assertJsonPath('data.organization.features', [])
         ->assertJsonPath('data.organization.days_left', null);
     $this->getJson("/api/v1/facilities/{$this->h['facilities']['kawo']->id}/reorder-suppliers")->assertStatus(402);
-});
-
-it('allows one active account per role on the free plan', function () {
-    $this->home->update(['plan' => Plan::Free]);
-    $this->actingAs($this->h['users']['admin']);
-    $add = fn (string $email, string $role, array $node = []) => $this->postJson('/api/v1/users', ['name' => 'New', 'email' => $email, 'role' => $role, ...$node]);
-
-    // The fixture already has one of each role (federal, state, LGA, facility staff, admin), and clients are told so.
-    $this->getJson('/api/v1/auth/me')->assertJsonPath('data.organization.limits', [
-        'roles_in_use' => ['admin', 'federal_officer', 'lga_officer', 'sdp_staff', 'state_officer'], 'facility_in_use' => true,
-        'max_accounts' => null, 'accounts_in_use' => 5, 'max_facilities' => 1, 'facilities_in_use' => 4,
-    ]);
-    $add('admin2@example.test', 'admin')->assertStatus(402)
-        ->assertJson(['code' => 'feature_unavailable', 'feature' => 'multiple_accounts']);
-    $add('fed2@example.test', 'federal_officer')->assertStatus(402);
-    $add('state2@example.test', 'state_officer', ['state_id' => $this->h['states']['lagos']->id])->assertStatus(402);
-    $add('lga2@example.test', 'lga_officer', ['lga_id' => $this->h['lgas']['zaria']->id])->assertStatus(402);
-    $add('sdp2@example.test', 'sdp_staff', ['facility_id' => $this->h['facilities']['kawo']->id])->assertStatus(402);
-
-    // Deactivating frees the slot; reactivating the old one is then refused.
-    $old = $this->h['users']['federal'];
-    $this->putJson("/api/v1/users/{$old->id}", ['is_active' => false])->assertOk();
-    $add('fed2@example.test', 'federal_officer')->assertCreated();
-    $this->putJson("/api/v1/users/{$old->id}", ['is_active' => true])->assertStatus(402);
-    // Nor can an account move into a role that's taken.
-    $this->putJson("/api/v1/users/{$this->h['users']['lga']->id}", ['role' => 'state_officer', 'state_id' => $this->h['states']['lagos']->id])->assertStatus(402);
-    // Editing an account without touching its role is fine.
-    $this->putJson("/api/v1/users/{$this->h['users']['lga']->id}", ['name' => 'Renamed'])->assertOk();
-
-    $this->home->update(['plan' => Plan::Paid]);
-    $this->actingAs($this->h['users']['admin']->unsetRelation('organization'));
-    $this->getJson('/api/v1/auth/me')->assertJsonPath('data.organization.limits', null);
-    $add('admin2@example.test', 'admin')->assertCreated();
-});
-
-it('allows one open facility on the free plan', function () {
-    $this->home->update(['plan' => Plan::Free]);
-    $this->actingAs($this->h['users']['admin']);
-    $lga = $this->h['lgas']['kadunaNorth'];
-    $new = fn (string $name) => $this->postJson('/api/v1/facilities', ['lga_id' => $lga->id, 'name' => $name, 'type' => 'health_center']);
-
-    $new('Another PHC')->assertStatus(402)->assertJsonPath('feature', 'multiple_facilities');
-
-    // Close all but Kawo: still one open, so still refused; close Kawo too and one can be added.
-    foreach (['rimi', 'tudun', 'ikejaGh'] as $key) {
-        $this->putJson("/api/v1/facilities/{$this->h['facilities'][$key]->id}", ['is_active' => false])->assertOk();
-    }
-    $new('Another PHC')->assertStatus(402);
-    $this->putJson("/api/v1/facilities/{$this->h['facilities']['kawo']->id}", ['is_active' => false])->assertOk();
-    $new('Another PHC')->assertCreated();
-    // ... and Kawo can't reopen alongside it.
-    $this->putJson("/api/v1/facilities/{$this->h['facilities']['kawo']->id}", ['is_active' => true])->assertStatus(402);
 });
 
 // ------------------------------------------------------------------ the owner's console
@@ -310,7 +258,7 @@ it('shows the platform branding to everyone, and lets the owner change it', func
 
 // ------------------------------------------------------------------ sign-up
 
-it('lets anyone sign up a new organization on the free plan, as its admin, until the owner upgrades it', function () {
+it('lets anyone sign up a new organization on a 30-day trial, as its admin', function () {
     Tenant::set(null); // as a real request starts: no organization until the token's user is known
     $response = $this->postJson('/api/v1/auth/register', [
         'organization_name' => 'Kano Health Trust', 'name' => 'Amina Bello', 'email' => 'amina@trust.test',
@@ -318,11 +266,12 @@ it('lets anyone sign up a new organization on the free plan, as its admin, until
     ])->assertCreated()
         ->assertJsonPath('data.user.role', 'admin')
         ->assertJsonPath('data.user.must_change_password', false)
-        ->assertJsonPath('data.user.organization.plan', 'free')
-        ->assertJsonPath('data.user.organization.features', []);
+        ->assertJsonPath('data.user.organization.plan', 'trial')
+        ->assertJsonPath('data.user.organization.days_left', 30)
+        ->assertJsonPath('data.user.organization.features', ['bulk_imports', 'delivery_scanning', 'push_notifications', 'supply_chain']);
 
     $org = Organization::query()->where('name', 'Kano Health Trust')->firstOrFail();
-    expect($org->plan)->toBe(Plan::Free)
+    expect($org->plan)->toBe(Plan::Trial)
         ->and($org->contact_email)->toBe('amina@trust.test')
         ->and(Facility::withoutGlobalScopes()->where('organization_id', $org->id)->whereNotNull('store_level')->count())->toBeGreaterThan(0);
 

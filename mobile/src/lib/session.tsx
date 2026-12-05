@@ -25,7 +25,7 @@ export interface SignUp {
 interface SessionApi {
   session: Session;
   signIn: (email: string, password: string) => Promise<void>;
-  /** A new organization on the free plan, with this person as its admin; signs them in. */
+  /** A new organization on a 30-day trial, with this person as its admin; signs them in. */
   signUp: (details: SignUp) => Promise<void>;
   /** Replace a temporary password; on success the app opens. */
   changePassword: (current: string, next: string) => Promise<void>;

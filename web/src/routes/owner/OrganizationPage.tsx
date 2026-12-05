@@ -98,9 +98,9 @@ export function OrganizationPage({ id }: { id: number }) {
                   ? o.paid_until
                     ? `Paid to ${formatDate(o.paid_until)} — ${o.days_left} day${o.days_left === 1 ? '' : 's'} left`
                     : 'Paid, no end date'
-                  : o.plan === 'paid' && o.paid_until
-                    ? `Paid plan ended ${formatDate(o.paid_until)}; on the free plan until renewed`
-                    : 'Free plan'}
+                  : o.effective_plan === 'trial'
+                    ? `Free trial to ${o.trial_ends_at ? formatDate(o.trial_ends_at) : '—'} — ${o.days_left} day${o.days_left === 1 ? '' : 's'} left`
+                    : `${o.plan === 'trial' ? 'Trial' : 'Paid plan'} ended ${formatDate((o.plan === 'trial' ? o.trial_ends_at : o.paid_until) ?? '')}; read-only until paid`}
               </p>
             </div>
           </div>

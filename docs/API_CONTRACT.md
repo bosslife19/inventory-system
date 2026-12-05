@@ -7,10 +7,14 @@ never expands it. Another organization's ids answer 404 (or 422 in a body).
 
 **Organizations and plans.** Everything outside "Auth", "Platform" and
 "Owner console" is an organization's own data: the platform owner gets
-**403** `{ code: "owner_account" }` there. Routes marked **[paid: feature]**
-answer **402** `{ message, code: "feature_unavailable", feature }` when the
-caller's organization's plan doesn't include that feature (see
-`organization.features` on `/auth/me`). Adding an account or a facility
+**403** `{ code: "owner_account" }` there. An organization whose trial or
+paid plan has ended is **read-only**: every non-GET request answers **402**
+`{ message, code: "subscription_expired" }`, except `/billing/*`,
+`/support/*`, `/notifications/*` and `POST /users/me/fcm-token`. Routes
+marked **[plan: feature]** answer **402** `{ message, code:
+"feature_unavailable", feature }` when the caller's organization's plan
+doesn't include that feature (see `organization.features` on `/auth/me`:
+everything on a trial or paid plan, nothing once expired). Adding an account or a facility
 past a paid tier's cap answers **402** `{ message, code: "plan_limit_reached",
 limit: accounts|facilities, max }`. Members of a suspended
 organization get **401** `{ code: "organization_inactive" }`.
@@ -27,24 +31,24 @@ human-readable contract and the rules behind it.
 - `POST /auth/login` → token. Body `email, password, device_name?`. Throttled to 6/min. Bad credentials, or a deactivated account → 422 on `email`.
   - 200 → `{ "data": { "token": "…", "user": <User> } }`. Send the token as `Authorization: Bearer …`.
 - `POST /auth/register` (public) — sign-up. Body `organization_name, name, email, phone?, password, password_confirmation,
-  device_name?`. Throttled to 3 per 10 min. Creates a new organization on the **free** plan (with its stores) and makes
+  device_name?`. Throttled to 3 per 10 min. Creates a new organization on a **30-day trial** (with its stores) and makes
   you its admin on the password you chose (no temporary password). 201 → same body as `/auth/login`, so you're signed
   in. Email already in use, or password < 8 characters → 422. A link to confirm the email is sent to it (see
-  **Email confirmation** below); the admin upgrades the plan on the Billing page.
+  **Email confirmation** below); the admin subscribes on the Billing page.
 - `POST /auth/logout` → 204, revokes the token used for the request.
 - `GET /auth/me` → current user + role + hierarchy node
   - `<User>` = `{ id, name, email, role, facility_id, lga_id, state_id, node: { level: facility|lga|state|national, id, name, path: [state?, lga?, facility?] }, store: { id, name } | null }`. Clients route on `role` / `node.level`.
   - `store`: the store an LGA / State / Federal officer keeps the Stock Card of (see "Stores" below); null for SDP staff and admins. Every facility endpoint works on its id.
   - `is_active`, `must_change_password`, `email_verified`: see below.
-  - `organization`: `{ id, name, logo_url | null, plan: free|paid (in force today), tier | null, paid_until | null, days_left | null,
-    renewal_due (bool: ≤ 14 days left), features: [bulk_imports|delivery_scanning|multiple_accounts|multiple_facilities|push_notifications|supply_chain],
+  - `organization`: `{ id, name, logo_url | null, plan: trial|paid|expired (in force today; expired = read-only), tier | null,
+    trial_ends_at | null (while on a trial), paid_until | null, days_left | null (trial or paid, today included),
+    renewal_due (bool: throughout a trial, and ≤ 14 days left on a paid plan), features: [bulk_imports|delivery_scanning|push_notifications|supply_chain],
     limits | null }`; null for the platform owner (role `owner`), whom clients send to the owner console.
-  - `tier`: `{ id, name, max_facilities | null, max_accounts | null }` — the paid tier in force today; null on the free plan
-    or a paid plan without limits.
-  - `limits`: `{ roles_in_use: [role], facility_in_use, max_accounts | null, accounts_in_use, max_facilities | null,
-    facilities_in_use }`, null when the plan has no limits. Free plan: `roles_in_use` (one active account each) and
-    `facility_in_use`, `max_facilities` 1, `max_accounts` null. Paid tier: `max_accounts` (every role together) and
-    `max_facilities`, `roles_in_use` empty. Warnings only — the API re-checks (402).
+  - `tier`: `{ id, name, max_facilities | null, max_accounts | null }` — the paid tier in force today; null on a trial, once
+    expired, or on a paid plan without limits.
+  - `limits`: `{ max_accounts | null, accounts_in_use, max_facilities | null, facilities_in_use }` — the paid tier's
+    caps (`max_accounts` every role together), null when the plan has no limits (a trial included). Warnings only —
+    the API re-checks (402).
 - `POST /auth/password` — body `current_password, password, password_confirmation`. Changes your own password
   (≥ 8 characters, different from the current one), clears `must_change_password`, and signs out your other
   devices; this token stays valid. 200 → `<User>`.
@@ -80,35 +84,35 @@ human-readable contract and the rules behind it.
   forever (each upload gets a new file name). 404 for any other file name.
 
 ## Billing (Paystack; organization admins, web only — 403 for anyone else)
-Admins pay for a plan tier for 1, 3, 6 or 12 months through Paystack's checkout (card, bank transfer, USSD, …).
-No automatic renewals: paying again extends the plan.
+Admins pay for a plan tier monthly or annually through Paystack's checkout (card, bank transfer, USSD, …).
+No automatic renewals: paying again extends the plan. Open while expired (that's how an organization pays).
 - `GET /billing/plans` → `{ data: [<PlanTier>] }`, the tiers on offer, in order.
-  `<PlanTier>` = `{ id, name, description | null, monthly_price (whole naira), max_facilities | null, max_accounts | null
-  (null = no limit), is_active, sort_order }`. Every tier unlocks every paid feature; tiers differ by limits.
-- `POST /billing/checkout` — `plan_tier_id, months (1|3|6|12)` → 201 `{ data: <Payment>, authorization_url }`.
+  `<PlanTier>` = `{ id, name, description | null, monthly_price (whole naira), annual_price (whole naira a year), max_facilities | null,
+  max_accounts | null (null = no limit), is_active, sort_order }`. Every tier includes every feature; tiers differ by limits.
+- `POST /billing/checkout` — `plan_tier_id, billing_cycle (monthly|annual)` → 201 `{ data: <Payment>, authorization_url }`.
   Send the admin to `authorization_url`; Paystack sends them back to the web app's `/billing?reference=…`
-  (`PAYSTACK_CALLBACK_URL`). The price is fixed now (`monthly_price × months`). A tier no longer on offer → 422;
+  (`PAYSTACK_CALLBACK_URL`). The price is fixed now (`monthly_price` for a month, `annual_price` for 12). A tier no longer on offer → 422;
   a paid plan with no end date → 422 on `plan_tier_id`; Paystack down or not configured → 502 / 503
   `{ code: "payment_gateway_error" }`. Throttled to 10/min.
 - `POST /billing/payments/{reference}/verify` → `{ data: <Payment> }`. Asks Paystack how a pending payment went
   and applies it; a finished one is returned as it is (nothing is applied twice). Another organization's → 404.
 - `GET /billing/payments` → `{ data: [<Payment>] }`, newest 50.
-  `<Payment>` = `{ id, reference, plan_tier: { id, name }, months, amount (naira), currency, status:
+  `<Payment>` = `{ id, reference, plan_tier: { id, name }, billing_cycle: monthly|annual, months (1|12), amount (naira), currency, status:
   pending|success|failed|abandoned, channel | null, failure_reason | null, paid_by | null, paid_at | null,
   period_start | null, period_end | null, credit_days, created_at }`.
 - **Applying a payment**: the organization goes on the paid plan in that tier. The same tier carries on from its
   current last day; a different tier starts today and the old tier's days left are converted at the two monthly
   prices (`credit_days`, added to the end); a paid plan the owner set without a tier keeps its days and the tier
-  follows them; on the free plan or a lapsed one it starts today. `period_end` becomes `paid_until`.
+  follows them; during a trial it starts the day after the trial ends; once expired it starts today. `period_end` becomes `paid_until`.
 - `POST /webhooks/paystack` (public; Paystack only) — signed with `x-paystack-signature` (HMAC-SHA512 of the body
   with the secret key; wrong → 401). `charge.success` settles the payment it names, like verify; anything else → 200
   and ignored. Set it in the Paystack dashboard to `{APP_URL}/api/v1/webhooks/paystack`.
 
 ## Owner console (`/owner/*`, role `owner` only — 403 for anyone else)
 The owner sees organizations, never their Stock Cards. Organizations pay online (Billing above), or the owner
-records a payment made another way by setting the plan, tier and `paid_until`.
+records a payment made another way by setting the plan, tier and `paid_until`, or extends a trial (`trial_ends_at`).
 - `GET /owner/plan-tiers` → `{ data: [<PlanTier>] }`, withdrawn ones too. `POST /owner/plan-tiers` — `name,
-  monthly_price (≥ 100), description?, max_facilities?, max_accounts? (empty = no limit), is_active?, sort_order?`;
+  monthly_price (≥ 100), annual_price (≥ 100), description?, max_facilities?, max_accounts? (empty = no limit), is_active?, sort_order?`;
   `PUT /owner/plan-tiers/{id}` — the same, all optional. A new price applies to checkouts from then on. Never
   deleted: `is_active=false` withdraws a tier (organizations on it keep it until it lapses).
 - `GET /owner/organizations/{id}/payments` → `{ data: [<Payment>] }`, newest 50.
@@ -116,9 +120,10 @@ records a payment made another way by setting the plan, tier and `paid_until`.
   Each → `{ data: <Platform> }`.
 - `GET /owner/organizations` → `{ data: [<Organization>] }`, newest first.
   `<Organization>` = `{ id, name, logo_url, contact_name, contact_email, contact_phone, address, plan, plan_tier_id,
-  plan_tier: { id, name, max_facilities, max_accounts } | null, paid_until,
-  effective_plan, days_left, features, is_active, notes, admin_count, user_count, facility_count (SDPs), created_at }`.
-- `POST /owner/organizations` — `name, plan (free|paid), plan_tier_id? (empty = no limits), paid_until? (Y-m-d; empty = no end date), contact_name?,
+  plan_tier: { id, name, max_facilities, max_accounts } | null, trial_ends_at, paid_until,
+  effective_plan (trial|paid|expired), days_left, features, is_active, notes, admin_count, user_count, facility_count (SDPs), created_at }`.
+- `POST /owner/organizations` — `name, plan (trial|paid), trial_ends_at? (Y-m-d; empty on a trial = 30 days from today),
+  plan_tier_id? (empty = no limits), paid_until? (Y-m-d; empty = no end date), contact_name?,
   contact_email?, contact_phone?, address?, notes?, admin?: { name, email }` → 201
   `{ data: <Organization>, admin: <User> | null, temporary_password: string | null }`. Creates the organization's
   stores; the admin (role `admin`) signs in with the temporary password and must change it.
@@ -138,10 +143,10 @@ Lists return only what the caller can see — own node and below, never above or
 - `GET /lgas/{id}/facilities` — 403 unless the caller can see that LGA (SDP staff can't). SDPs only; the LGA's store is not listed.
 - `POST /facilities` (admin) — body `lga_id, name, type (health_center|hospital|pharmacy|warehouse|other),
   address?, latitude?, longitude?, phone?, is_active?` → 201 `<Facility>`. Name unique within the LGA.
-  **[paid: multiple_facilities]** On the free plan, 402 while the organization already has an open SDP.
+  Past a paid tier's `max_facilities` open SDPs → 402 `plan_limit_reached`.
 - `PUT /facilities/{id}` (admin) — any of the same fields except `lga_id` (a facility can't move LGA: 422).
   `is_active: false` closes it (no new Stock Card entries; history kept). Stores can't be edited (403).
-  Reopening one (`is_active: true`) is a 402 on the free plan while another SDP is open.
+  Reopening one (`is_active: true`) is checked against the same cap.
 - `GET /facilities/{id}` — includes `store_level` (null for SDPs, else `lga|state|national`), `lga {id,name} | null` (null for state and national stores) and `state {id,name} | null` (null only for the national store)
 
 ## Users (account management)
@@ -157,11 +162,11 @@ Nobody manages their own account here (403) — they use `POST /auth/password`.
   a role the caller can't manage is a 422 on `role`. Email is trimmed, lower-cased and unique.
   201 → `{ data: <User>, temporary_password }` — generated (10 characters, no look-alike letters) unless
   given; shown only in this response. The account must change it at first sign-in.
-  **[paid: multiple_accounts]** On the free plan, 402 while an active account with that role already exists.
+  Past a paid tier's `max_accounts` active accounts → 402 `plan_limit_reached`.
 - `PUT /users/{id}` — any of `name, email, role, facility_id, lga_id, state_id, is_active`. Role and node
   are re-checked together as on create. `is_active: false` deactivates the account and signs it out
   everywhere (tokens revoked, FCM token cleared); `true` reactivates it. 200 → `<User>`.
-  On the free plan, reactivating an account or changing its role is a 402 while another active account has that role.
+  Reactivating an account is checked against the same cap.
 - `POST /users/{id}/reset-password` — sets a new temporary password, signs the account out everywhere.
   200 → `{ data: <User>, temporary_password }`.
 
@@ -263,7 +268,7 @@ sent. There is no server-side scan endpoint.
 
 - `GET /facilities/{id}/delivery-notes` (query: `status?`, `per_page?` ≤ 100) — newest first, paginated.
 - `GET /delivery-notes/{id}`
-- **[paid: delivery_scanning]** `POST /facilities/{id}/delivery-notes` — create a draft, or `confirm: true` to create and confirm in
+- **[plan: delivery_scanning]** `POST /facilities/{id}/delivery-notes` — create a draft, or `confirm: true` to create and confirm in
   one step (what the phone sends after staff review a scan).
   - body: `delivery_note_no?, source, received_date, capture_method? ("manual" | "ocr"), comments?,
     confirm?, client_reference?, items: [{ product_id, batch_no?, expiry_date?, quantity }]` (1–100 items).
@@ -290,10 +295,10 @@ A store issuing stock down the chain. The sender's side is immediate — an `iss
 Card; the receiver gets a draft delivery note (`source_facility` set) and confirms or rejects it like any
 delivery, so stock only lands in their balance once someone there has signed for it.
 
-- **[paid: supply_chain]** `GET /facilities/{id}/dispatch-destinations` — where this store may dispatch, active, by name:
+- **[plan: supply_chain]** `GET /facilities/{id}/dispatch-destinations` — where this store may dispatch, active, by name:
   national → state stores; state store → LGA stores and SDPs in the state; LGA store → SDPs in the LGA.
   `data`: `[<Facility>]`. 403 for SDPs and for callers who can't record at the store.
-- **[paid: supply_chain]** `POST /facilities/{id}/dispatches` — body `destination_facility_id, dispatched_date, voucher_no?,
+- **[plan: supply_chain]** `POST /facilities/{id}/dispatches` — body `destination_facility_id, dispatched_date, voucher_no?,
   comments?, client_reference?, items: [{ product_id, batch_no?, quantity }]` (1–100 items).
   - who: as for recording at the store; the facility must be a store (SDPs record an `issue`).
   - `destination_facility_id` must be one of the destinations, else 422 on that field.
@@ -319,10 +324,10 @@ officers keeping the store asked; on fulfilment or decline, whoever keeps the re
   responded_by_name, responded_at, response_note, delivery_note: { id, delivery_note_no, status } | null,
   items: [{ id, product: { id, name, sku, unit_of_measure, pack_size, requires_batch_tracking }, quantity_requested,
   quantity_supplied }] }`.
-- **[paid: supply_chain]** `GET /facilities/{id}/reorder-suppliers` — the stores this facility may ask, nearest first: SDP → its LGA store,
+- **[plan: supply_chain]** `GET /facilities/{id}/reorder-suppliers` — the stores this facility may ask, nearest first: SDP → its LGA store,
   state store, national store; LGA store → state, national; state store → national. `[<Facility>]`. 403 for the
   national store and for callers who can't record at the facility.
-- **[paid: supply_chain]** `POST /facilities/{id}/reorder-requests` — body `supplier_facility_id, comments?, client_reference?,
+- **[plan: supply_chain]** `POST /facilities/{id}/reorder-requests` — body `supplier_facility_id, comments?, client_reference?,
   items: [{ product_id, quantity }]` (1–100, distinct active products). Who: whoever records at the facility (own
   SDP, own store, admin); facility active. A supplier not in the list above → 422 on `supplier_facility_id`.
   201 → `<ReorderRequest>`; a repeated `client_reference` returns the existing one with 200.
@@ -330,7 +335,7 @@ officers keeping the store asked; on fulfilment or decline, whoever keeps the re
   this facility, required), `status?`, `per_page?` ≤ 100, `page?`) — anyone who can see the facility. Pending first,
   then newest; paginated `{ data, meta: { pagination } }`. Dashboards badge with `status=pending&per_page=1`.
 - `GET /reorder-requests/{id}` — anyone who can see either facility.
-- **[paid: supply_chain]** `POST /reorder-requests/{id}/fulfil` — body as a dispatch without the destination: `dispatched_date, voucher_no?,
+- **[plan: supply_chain]** `POST /reorder-requests/{id}/fulfil` — body as a dispatch without the destination: `dispatched_date, voucher_no?,
   comments?, items: [{ product_id, batch_no?, quantity }]` (what is actually sent — may differ from what was
   asked). Who: whoever records at the store asked (403 otherwise). Same ledger rules and 422s as
   `POST /facilities/{id}/dispatches`; nothing changes on failure. Sets `quantity_supplied`, `delivery_note`, status
@@ -429,7 +434,7 @@ reads, like the dashboards; nothing is written back.
 ## Bulk imports (CSV)
 Many rows at once, each through the same validation, authorization and service as the matching
 single-item endpoint, so a row is accepted exactly when that endpoint would accept it.
-**[paid: bulk_imports]** for every `POST` below; `GET /imports/{kind}` (the columns) stays free.
+**[plan: bulk_imports]** for every `POST` below; `GET /imports/{kind}` (the columns) stays free.
 
 | `kind` | Endpoint | Who | Each row is like |
 |---|---|---|---|
@@ -493,8 +498,8 @@ single-item endpoint, so a row is accepted exactly when that endpoint would acce
 Push is sent through FCM (Firebase Admin SDK, credentials in `FIREBASE_CREDENTIALS`, default
 `storage/app/firebase-credentials.json`, never committed). Android only for now (iOS needs APNs
 configured); notification `{ title, body }` on Android channel `stock-alerts`. Tokens FCM reports as
-invalid are cleared. Every notice is also stored as an in-app notification, pushed or not. **[paid:
-push_notifications]** — on the free plan nothing is pushed; the in-app notifications still are.
+invalid are cleared. Every notice is also stored as an in-app notification, pushed or not. **[plan:
+push_notifications]** — once the plan has expired nothing is pushed; the in-app notifications still are.
 
 - **Per alert** — when `AlertEngine` raises a **new** alert, to the active people keeping that facility's
   Stock Card: its `sdp_staff` for an SDP; the LGA / State / Federal officers of the node for its store.

@@ -27,7 +27,7 @@ interface Props {
 export function BulkImportButton(props: Props) {
   const [open, setOpen] = useState(false)
   const user = useUser()
-  if (!hasFeature(user, 'bulk_imports')) return <LockedAction feature="bulk_imports" label={props.label ?? 'Import CSV'} icon={<Upload size={18} />} />
+  if (!hasFeature(user, 'bulk_imports')) return <LockedAction label={props.label ?? 'Import CSV'} icon={<Upload size={18} />} />
 
   return (
     <>

@@ -63,9 +63,9 @@ From the owner console they:
 
 - set up an organization (details, logo, plan) and its first admin, on a
   temporary password they hand over; the admins then create everyone else;
-- set the paid plan tiers (price per month, facility and account limits);
+- set the plan tiers (monthly and annual prices, facility and account limits);
 - record a payment made outside Paystack by setting the plan, tier and its
-  last day (`paid_until`);
+  last day (`paid_until`), or extend a trial (`trial_ends_at`);
 - suspend an organization (its members are signed out and can't sign in);
 - reset an admin's password, or deactivate / reactivate an admin;
 - set the platform's own name, tagline and logo, shown on the sign-in
@@ -79,40 +79,40 @@ and how to sign in; the person creating it also sees the password once.
 People who sign up themselves must confirm their email address (a link
 emailed to them) before they can do anything else.
 
-**Plans.** Free: Stock Cards (facility and own store), physical inventories,
-the LGA / State / Federal dashboards, alerts and notifications in the app,
-reorder suggestions, stock levels and AMCs, reports and CSV export, the
-audit log, the catalog and account management — but with **one active
-account per role** (one admin, one federal officer, one state officer, one
-LGA officer, one facility staff) and **one open facility (SDP)**. Stores
-don't count toward the facility limit. Deactivating an account or closing
-the facility frees its place; an organization already past a limit (say, a
-lapsed paid plan) keeps what it has but can't add more. The owner console
-isn't limited.
+**Plans.** There is no free plan. A new organization (self sign-up or set
+up by the owner) gets a **30-day trial** with everything and no limits.
+After that it pays for a **tier** the owner sets (seeded: Starter,
+Standard, Enterprise), **monthly or annually** — each tier has its own
+monthly and annual price — with a cap on **open facilities (SDPs)** and on
+**active accounts, every role together** (null = no limit). Stores don't
+count. Past a cap, adding answers 402 `plan_limit_reached`; deactivating an
+account or closing a facility frees its place, and an organization already
+past a cap (say, after its trial) keeps what it has but can't add more. A
+paid plan set by the owner without a tier has no limits; the owner console
+isn't limited. Organization **admins** (only) pay on the web Billing page
+through Paystack; there's no automatic renewal. Paying during the trial
+starts the paid days the day after the trial ends.
 
-**Paid tiers.** The paid plan comes in tiers the owner sets (seeded:
-Starter, Standard, Enterprise), each a monthly price with a cap on **open
-facilities (SDPs)** and on **active accounts — every role together**
-(null = no limit). Every tier unlocks all the paid features below; past a
-cap, adding answers 402 `plan_limit_reached`, with the same keep-what-you-have
-rule as the free plan. A paid plan set by the owner without a tier has no
-limits. Organization **admins** (only) pay on the web Billing page through
-Paystack for 1, 3, 6 or 12 months; there's no automatic renewal. Paid adds:
+A trial or paid plan past its last day **expires**: the organization is
+**read-only** — everyone can still sign in and see every Stock Card,
+dashboard, report and alert, but every change answers 402
+`subscription_expired`, except paying (billing), support chat, marking
+notifications read and registering a phone. Pushes stop too. Nothing is
+deleted, and everything works again as soon as an admin pays. Members see
+the trial's days left throughout it, and a renewal notice from 14 days
+before a paid plan ends.
 
-| Feature | What it unlocks |
+What a trial or paid plan includes (`organization.features`; all of them,
+empty once expired):
+
+| Feature | What it covers |
 |---|---|
-| `multiple_accounts` | More than one active account per role |
-| `multiple_facilities` | More than one open facility (SDP) |
-| `supply_chain` | Stores dispatching down the chain; asking for and fulfilling reorder requests (cancelling or declining, and confirming a delivery already sent, stay free) |
+| `supply_chain` | Stores dispatching down the chain; asking for and fulfilling reorder requests |
 | `delivery_scanning` | Capturing delivery notes (the mobile scan) |
 | `push_notifications` | Pushes to phones (alerts, daily digests, reorder requests) |
 | `bulk_imports` | CSV imports |
 
 Anyone can sign up (`POST /auth/register`, web `/signup` or the app's sign-up screen): that creates a
-new organization on the free plan with them as its admin. Its admin
-upgrades it on the Billing page (or the owner switches it to paid in the
-owner console after payment made another way).
-
-A paid plan past its last day falls back to free; nothing is deleted and
-everything unlocks again when it's paid for again. Members see a renewal
-notice from 14 days before the end.
+new organization on a 30-day trial with them as its admin. Its admin
+subscribes on the Billing page (or the owner records a payment made another
+way in the owner console, or extends the trial).

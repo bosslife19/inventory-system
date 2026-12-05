@@ -62,7 +62,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Sign up: creates a new organization on the free plan with you as its
+     * Sign up: creates a new organization on a 30-day trial with you as its
      * admin, and signs you in. A link to confirm your email is sent to it;
      * until you use it, every other endpoint answers 403
      * email_verification_required (`email_verified` is false).

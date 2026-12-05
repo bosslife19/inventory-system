@@ -28,7 +28,7 @@ export function useCreateUser() {
     mutationFn: async (body: NewUser) => unwrap(api.POST('/users', { body })),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      queryClient.invalidateQueries({ queryKey: ['me'] }) // the free plan's roles in use
+      queryClient.invalidateQueries({ queryKey: ['me'] }) // the plan's accounts in use
     },
   })
 }
@@ -120,7 +120,7 @@ export function useSaveFacility() {
       queryClient.invalidateQueries({ queryKey: ['lga-facilities'] })
       queryClient.invalidateQueries({ queryKey: ['facility', f.id] })
       queryClient.invalidateQueries({ queryKey: ['lga-summary'] })
-      queryClient.invalidateQueries({ queryKey: ['me'] }) // the free plan's open facility
+      queryClient.invalidateQueries({ queryKey: ['me'] }) // the plan's open facilities
     },
   })
 }

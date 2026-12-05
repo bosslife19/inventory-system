@@ -16,7 +16,7 @@ const EMPTY: SignUp = {
   password_confirmation: '',
 }
 
-/** Self sign-up: a new organization on the free plan; the platform owner upgrades it once paid. */
+/** Self sign-up: a new organization on a 30-day free trial; its admin subscribes on the Billing page. */
 export function SignupPage() {
   const [form, setForm] = useState(EMPTY)
   const register = useRegister()
@@ -44,8 +44,8 @@ export function SignupPage() {
       >
         <h1>Create an account</h1>
         <p className="muted">
-          Set up your organization on the free plan: Stock Cards, alerts and reports. You'll be its admin and can add
-          your facilities and staff.
+          Start a 30-day free trial with every feature. You'll be your organization's admin and can add your facilities
+          and staff, then choose a monthly or annual plan when you're ready.
         </p>
 
         <Field label="Organization" error={fieldError('organization_name')}>

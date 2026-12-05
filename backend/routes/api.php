@@ -33,12 +33,14 @@ use App\Http\Controllers\Api\V1\Webhooks\PaystackWebhookController;
 use App\Http\Middleware\EnsureAccountUsable;
 use App\Http\Middleware\EnsureOrganizationMember;
 use App\Http\Middleware\EnsureOwner;
+use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\RequireFeature;
 use App\Http\Middleware\ScopeToHierarchy;
 use Illuminate\Support\Facades\Route;
 
 // Contract: docs/API_CONTRACT.md. Base URL /api/v1.
-// Paid-plan routes carry RequireFeature (402 feature_unavailable on the free plan).
+// Plan-gated routes carry RequireFeature (402 feature_unavailable once expired); an
+// expired organization is read-only throughout (402 subscription_expired).
 
 Route::prefix('v1')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
@@ -96,10 +98,10 @@ Route::prefix('v1')->group(function () {
     });
 
     // An organization's own data: its members only, run as that organization (Tenant).
-    Route::middleware(['auth:sanctum', EnsureAccountUsable::class, EnsureOrganizationMember::class, ScopeToHierarchy::class])->group(function () {
+    Route::middleware(['auth:sanctum', EnsureAccountUsable::class, EnsureOrganizationMember::class, ScopeToHierarchy::class, EnsureSubscriptionActive::class])->group(function () {
         Route::post('users/me/fcm-token', [DeviceTokenController::class, 'store']);
 
-        // Paying for a plan tier through Paystack (admins; web only).
+        // Paying for a plan tier, monthly or annually, through Paystack (admins; web only).
         Route::get('billing/plans', [BillingController::class, 'plans']);
         Route::get('billing/payments', [BillingController::class, 'payments']);
         Route::post('billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1,billing-checkout');
@@ -176,7 +178,7 @@ Route::prefix('v1')->group(function () {
         Route::post('notifications/read-all', [NotificationController::class, 'readAll']);
         Route::post('notifications/{notification}/read', [NotificationController::class, 'read']);
 
-        // Support chat with the platform owner (any role, any plan).
+        // Support chat with the platform owner (any role, any plan, expired too).
         Route::get('support/messages', [SupportController::class, 'messages']);
         Route::post('support/messages', [SupportController::class, 'store'])->middleware('throttle:20,1,support-send');
         Route::get('support/unread', [SupportController::class, 'unread']);

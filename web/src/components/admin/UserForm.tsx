@@ -4,7 +4,7 @@ import { useCreateUser, useLgaFacilities, useLgas, useUpdateUser } from '../../l
 import { fieldErrors } from '../../lib/api-client'
 import { manageableRoles } from '../../lib/auth'
 import { ROLE_LABEL } from '../../lib/format'
-import { accountsFull, roleInUse } from '../../lib/plan'
+import { accountsFull } from '../../lib/plan'
 import { useStates } from '../../lib/queries'
 import type { User, UserRole } from '../../lib/types'
 import { Field } from '../form/Field'
@@ -27,10 +27,7 @@ const toId = (v: string) => (v ? Number(v) : null)
  */
 export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
   const roles = manageableRoles(me)
-  // Free plan: one active account per role. A deactivated account can be edited freely; it doesn't hold a place.
-  const inUse = (r: UserRole) => (user && !user.is_active ? false : roleInUse(me, r, user))
   const limits = me.organization?.limits
-  const onFree = me.organization?.plan === 'free'
   // Paid tier: creating, or bringing back a deactivated account, needs a free place.
   const noPlace = accountsFull(me) && !(user && user.is_active)
   const states = useStates()
@@ -43,7 +40,7 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
 
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
-  const [role, setRole] = useState<UserRole>(user?.role ?? roles.find((r) => !inUse(r)) ?? roles[0])
+  const [role, setRole] = useState<UserRole>(user?.role ?? roles[0])
   // Edits know only the node's names (node.path), so the pickers start from those.
   const [stateId, setStateId] = useState<number | null>(ownState ?? user?.state_id ?? null)
   const [stateName] = useState(user && user.role !== 'state_officer' ? user.node.path[0] : null)
@@ -117,9 +114,8 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
             }}
           >
             {roles.map((r) => (
-              <option key={r} value={r} disabled={inUse(r)}>
+              <option key={r} value={r}>
                 {ROLE_LABEL[r]}
-                {inUse(r) ? ' (in use on the free plan)' : ''}
               </option>
             ))}
           </select>
@@ -180,23 +176,16 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
         )}
       </div>
 
-      {inUse(role) ? (
-        <p className="form-error" role="alert">
-          <AlertCircle size={16} /> The free plan has one active {ROLE_LABEL[role].toLowerCase()} account, and it’s already in use.
-          Deactivate it first, or upgrade your organization on the Billing page.
-        </p>
-      ) : noPlace && !user ? (
+      {noPlace && !user ? (
         <p className="form-error" role="alert">
           <AlertCircle size={16} /> Your plan’s {limits?.max_accounts} active accounts are all in use. Deactivate one first, or move to a
           bigger plan.
         </p>
       ) : (
-        limits &&
+        limits?.max_accounts != null &&
         !user && (
           <p className="muted small" style={{ margin: 0 }}>
-            {onFree
-              ? 'Free plan: one active account per role.'
-              : `Your plan: ${limits.accounts_in_use} of ${limits.max_accounts} active accounts in use.`}
+            Your plan: {limits.accounts_in_use} of {limits.max_accounts} active accounts in use.
           </p>
         )
       )}
@@ -217,7 +206,7 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" className="btn btn-primary" disabled={pending || inUse(role) || (noPlace && !user)}>
+        <button type="submit" className="btn btn-primary" disabled={pending || (noPlace && !user)}>
           {user ? <Save size={16} /> : <UserPlus size={16} />} {pending ? 'Saving…' : user ? 'Save changes' : 'Create account'}
         </button>
       </div>

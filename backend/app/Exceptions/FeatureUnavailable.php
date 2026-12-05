@@ -33,6 +33,6 @@ class FeatureUnavailable extends RuntimeException
 
     private static function defaultMessage(Feature $feature): string
     {
-        return "{$feature->label()} are part of the paid plan. Ask the platform owner to upgrade your organization.";
+        return "{$feature->label()} need an active plan. Your organization’s trial or plan has ended — an admin can renew it on the Billing page.";
     }
 }

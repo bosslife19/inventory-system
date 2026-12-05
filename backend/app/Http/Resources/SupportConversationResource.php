@@ -26,8 +26,12 @@ class SupportConversationResource extends JsonResource
             'organization' => [
                 'id' => $this->organization->id,
                 'name' => $this->organization->name,
-                /** @var 'free'|'paid' */
-                'plan' => $this->organization->plan,
+                /**
+                 * The plan in force today.
+                 *
+                 * @var 'trial'|'paid'|'expired'
+                 */
+                'plan' => $this->organization->effectivePlan(),
             ],
             'last_message_at' => $this->last_message_at,
             'last_message_preview' => $this->last_message_preview,

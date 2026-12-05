@@ -7,7 +7,7 @@
     },
     "servers": [
         {
-            "url": "http://localhost/api/v1"
+            "url": "http://localhost:8000/api/v1"
         }
     ],
     "security": [
@@ -548,7 +548,7 @@
         "/auth/register": {
             "post": {
                 "operationId": "auth.register",
-                "summary": "Sign up: creates a new organization on the free plan with you as its\nadmin, and signs you in. A link to confirm your email is sent to it;\nuntil you use it, every other endpoint answers 403\nemail_verification_required (`email_verified` is false)",
+                "summary": "Sign up: creates a new organization on a 30-day trial with you as its\nadmin, and signs you in. A link to confirm your email is sent to it;\nuntil you use it, every other endpoint answers 403\nemail_verification_required (`email_verified` is false)",
                 "tags": [
                     "Auth"
                 ],
@@ -7601,20 +7601,18 @@
                         "type": "integer",
                         "description": "A tier on offer (GET /billing/plans)."
                     },
-                    "months": {
-                        "type": "integer",
-                        "description": "How many months to pay for.",
+                    "billing_cycle": {
+                        "type": "string",
+                        "description": "Pay for a month, or a year at the tier's annual price.",
                         "enum": [
-                            1,
-                            3,
-                            6,
-                            12
+                            "monthly",
+                            "annual"
                         ]
                     }
                 },
                 "required": [
                     "plan_tier_id",
-                    "months"
+                    "billing_cycle"
                 ],
                 "title": "CheckoutRequest"
             },
@@ -8261,7 +8259,7 @@
                         ]
                     },
                     "plan": {
-                        "description": "The plan in force today.",
+                        "description": "The plan in force today; expired = read-only (402 subscription_expired) until an admin pays.\n| |\n|---|\n| `trial` <br/> The first 30 days of a new organization: everything, no limits. |\n| `paid` <br/>  |\n| `expired` <br/>  |",
                         "$ref": "#/components/schemas/Plan"
                     },
                     "tier": {
@@ -8269,7 +8267,7 @@
                             "object",
                             "null"
                         ],
-                        "description": "The paid tier in force today (its limits); null on the free plan, or a paid plan without limits.",
+                        "description": "The paid tier in force today (its limits); null on a trial, once expired, or on a paid plan without limits.",
                         "properties": {
                             "id": {
                                 "type": "integer"
@@ -8297,34 +8295,39 @@
                             "max_accounts"
                         ]
                     },
+                    "trial_ends_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Last day of the trial (Y-m-d), while it runs."
+                    },
                     "paid_until": {
                         "type": [
                             "string",
                             "null"
                         ],
-                        "description": "Last day of the paid plan (Y-m-d); null = no end date, or on the free plan."
+                        "description": "Last day of the paid plan (Y-m-d); null = no end date, on a trial, or once expired."
                     },
                     "days_left": {
                         "type": [
                             "integer",
                             "null"
                         ],
-                        "description": "Days left on the paid plan, today included; null when it has no end date or isn't paid."
+                        "description": "Days left on the trial or paid plan, today included; null when it has no end date or has expired."
                     },
                     "renewal_due": {
                         "type": "boolean",
-                        "description": "True from RENEWAL_WARNING_DAYS out: clients show a \"renew\" notice."
+                        "description": "True from RENEWAL_WARNING_DAYS out on the paid plan, and throughout a trial: clients show a \"renew\" / \"subscribe\" notice."
                     },
                     "features": {
                         "type": "array",
-                        "description": "What the plan unlocks; anything absent answers 402 feature_unavailable.",
+                        "description": "What the plan includes (everything on a trial or paid plan, nothing once expired); anything absent answers 402 feature_unavailable.",
                         "items": {
                             "type": "string",
                             "enum": [
                                 "bulk_imports",
                                 "delivery_scanning",
-                                "multiple_accounts",
-                                "multiple_facilities",
                                 "push_notifications",
                                 "supply_chain"
                             ]
@@ -8335,24 +8338,8 @@
                             "object",
                             "null"
                         ],
-                        "description": "The plan's limits and what already uses them. Free plan: the roles\nwith an active account (one each) and whether the one open facility\nexists. Paid tier: max_accounts (every role together) and\nmax_facilities, null where it has none. Null when the plan has no\nlimits at all. For warnings only; the API re-checks (402).",
+                        "description": "The paid tier's limits and what already uses them: max_accounts\n(every role together) and max_facilities, null where it has none.\nNull when the plan has no limits at all (a trial included). For\nwarnings only; the API re-checks (402 plan_limit_reached).",
                         "properties": {
-                            "roles_in_use": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string",
-                                    "enum": [
-                                        "sdp_staff",
-                                        "lga_officer",
-                                        "state_officer",
-                                        "federal_officer",
-                                        "admin"
-                                    ]
-                                }
-                            },
-                            "facility_in_use": {
-                                "type": "boolean"
-                            },
                             "max_accounts": {
                                 "type": [
                                     "integer",
@@ -8373,8 +8360,6 @@
                             }
                         },
                         "required": [
-                            "roles_in_use",
-                            "facility_in_use",
                             "max_accounts",
                             "accounts_in_use",
                             "max_facilities",
@@ -8388,6 +8373,7 @@
                     "logo_url",
                     "plan",
                     "tier",
+                    "trial_ends_at",
                     "paid_until",
                     "days_left",
                     "renewal_due",
@@ -8513,7 +8499,7 @@
                         ]
                     },
                     "plan": {
-                        "description": "The plan as set; see effective_plan for what applies today.",
+                        "description": "The plan as set; see effective_plan for what applies today.\n| |\n|---|\n| `trial` <br/> The first 30 days of a new organization: everything, no limits. |\n| `paid` <br/>  |\n| `expired` <br/>  |",
                         "$ref": "#/components/schemas/Plan"
                     },
                     "plan_tier_id": {
@@ -8555,6 +8541,13 @@
                             "max_accounts"
                         ]
                     },
+                    "trial_ends_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Last day of the trial (Y-m-d)."
+                    },
                     "paid_until": {
                         "type": [
                             "string",
@@ -8563,7 +8556,7 @@
                         "description": "Last day of the paid plan (Y-m-d); null = no end date."
                     },
                     "effective_plan": {
-                        "description": "\"free\" once a paid plan has passed its last day.",
+                        "description": "\"expired\" (read-only) once a trial or paid plan has passed its last day.\n| |\n|---|\n| `trial` <br/> The first 30 days of a new organization: everything, no limits. |\n| `paid` <br/>  |\n| `expired` <br/>  |",
                         "$ref": "#/components/schemas/Plan"
                     },
                     "days_left": {
@@ -8571,7 +8564,7 @@
                             "integer",
                             "null"
                         ],
-                        "description": "Days left on a paid plan with an end date, today included; null otherwise."
+                        "description": "Days left on a trial, or a paid plan with an end date, today included; null otherwise."
                     },
                     "features": {
                         "type": "array",
@@ -8624,6 +8617,7 @@
                     "plan",
                     "plan_tier_id",
                     "plan_tier",
+                    "trial_ends_at",
                     "paid_until",
                     "effective_plan",
                     "days_left",
@@ -8661,8 +8655,16 @@
                             "name"
                         ]
                     },
+                    "billing_cycle": {
+                        "type": "string",
+                        "enum": [
+                            "monthly",
+                            "annual"
+                        ]
+                    },
                     "months": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Months it paid for: 1 (monthly) or 12 (annual)."
                     },
                     "amount": {
                         "type": "integer",
@@ -8735,6 +8737,7 @@
                     "id",
                     "reference",
                     "plan_tier",
+                    "billing_cycle",
                     "months",
                     "amount",
                     "currency",
@@ -8752,9 +8755,11 @@
             },
             "Plan": {
                 "type": "string",
+                "description": "An organization's plan (docs/ROLES_AND_PERMISSIONS.md, \"Plans\"). It's set to trial or paid; expired is never stored \u2014 it's what either becomes past its last day: read-only until someone pays (EnsureSubscriptionActive).\n| |\n|---|\n| `trial` <br/> The first 30 days of a new organization: everything, no limits. |\n| `paid` <br/>  |\n| `expired` <br/>  |",
                 "enum": [
-                    "free",
-                    "paid"
+                    "trial",
+                    "paid",
+                    "expired"
                 ],
                 "title": "Plan"
             },
@@ -8776,6 +8781,10 @@
                     "monthly_price": {
                         "type": "integer",
                         "description": "Whole naira a month."
+                    },
+                    "annual_price": {
+                        "type": "integer",
+                        "description": "Whole naira a year."
                     },
                     "max_facilities": {
                         "type": [
@@ -8804,6 +8813,7 @@
                     "name",
                     "description",
                     "monthly_price",
+                    "annual_price",
                     "max_facilities",
                     "max_accounts",
                     "is_active",
@@ -9527,7 +9537,12 @@
                         "maxLength": 500
                     },
                     "plan": {
-                        "$ref": "#/components/schemas/Plan"
+                        "type": "string",
+                        "description": "trial (everything, no limits, to trial_ends_at) or paid; either is read-only past its last day.",
+                        "enum": [
+                            "trial",
+                            "paid"
+                        ]
                     },
                     "plan_tier_id": {
                         "type": [
@@ -9535,6 +9550,14 @@
                             "null"
                         ],
                         "description": "The paid tier whose limits apply; empty = no limits. Withdrawn tiers may still be set."
+                    },
+                    "trial_ends_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "description": "Last day of the trial (Y-m-d); empty on a trial = 30 days from today."
                     },
                     "paid_until": {
                         "type": [
@@ -9599,6 +9622,12 @@
                         "minimum": 100,
                         "maximum": 100000000
                     },
+                    "annual_price": {
+                        "type": "integer",
+                        "description": "Whole naira a year, usually less than 12 months' worth.",
+                        "minimum": 100,
+                        "maximum": 1000000000
+                    },
                     "max_facilities": {
                         "type": [
                             "integer",
@@ -9627,7 +9656,8 @@
                 },
                 "required": [
                     "name",
-                    "monthly_price"
+                    "monthly_price",
+                    "annual_price"
                 ],
                 "title": "SavePlanTierRequest"
             },
@@ -10301,9 +10331,11 @@
                             },
                             "plan": {
                                 "type": "string",
+                                "description": "The plan in force today.",
                                 "enum": [
-                                    "free",
-                                    "paid"
+                                    "trial",
+                                    "paid",
+                                    "expired"
                                 ]
                             }
                         },

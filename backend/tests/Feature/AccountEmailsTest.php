@@ -52,13 +52,13 @@ it('emails the first admin when the owner sets up an organization, and admins th
     $this->actingAs($this->owner);
     Tenant::set(null);
     $this->postJson('/api/v1/owner/organizations', [
-        'name' => 'Lagos Partners', 'plan' => 'free', 'admin' => ['name' => 'Ada Obi', 'email' => 'ada@lagos.test'],
+        'name' => 'Lagos Partners', 'plan' => 'trial', 'admin' => ['name' => 'Ada Obi', 'email' => 'ada@lagos.test'],
     ])->assertCreated();
     Mail::assertSent(AccountCreated::class, fn (AccountCreated $m) => $m->hasTo('ada@lagos.test')
         && str_contains($m->render(), 'Lagos Partners') && str_contains($m->render(), 'As an admin'));
 
     // No admin given: no account, so no email.
-    $this->postJson('/api/v1/owner/organizations', ['name' => 'Empty Org', 'plan' => 'free'])->assertCreated();
+    $this->postJson('/api/v1/owner/organizations', ['name' => 'Empty Org', 'plan' => 'trial'])->assertCreated();
     Mail::assertSentCount(1);
 
     $org = Organization::where('name', 'Lagos Partners')->firstOrFail();

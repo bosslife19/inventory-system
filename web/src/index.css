@@ -2374,6 +2374,10 @@ a.cell-title:hover {
   flex: none;
   margin-top: 0.1rem;
 }
+.renewal-banner-expired {
+  background: var(--critical-soft);
+  color: var(--critical);
+}
 
 .btn-locked {
   opacity: 0.8;
@@ -2588,6 +2592,19 @@ a.cell-title:hover {
   font-weight: 500;
   color: var(--muted);
   letter-spacing: 0;
+}
+.tier-saving {
+  align-self: flex-start;
+  margin: -0.25rem 0 0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.tier-alt {
+  margin: -0.25rem 0 0;
 }
 .tier-limits {
   display: grid;

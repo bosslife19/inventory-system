@@ -20,6 +20,8 @@ class SavePlanTierRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:500'],
             /** Whole naira a month. */
             'monthly_price' => [$required, 'integer', 'min:100', 'max:100000000'],
+            /** Whole naira a year, usually less than 12 months' worth. */
+            'annual_price' => [$required, 'integer', 'min:100', 'max:1000000000'],
             /** Open facilities (SDPs); empty = no limit. */
             'max_facilities' => ['nullable', 'integer', 'min:1'],
             /** Active accounts, every role together; empty = no limit. */

@@ -9,7 +9,7 @@ use App\Models\PlanTier;
 use App\Support\AuditLog;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-/** The paid plan tiers organizations can buy: price and limits, set by the platform owner. Withdrawn, never deleted. */
+/** The paid plan tiers organizations can buy: monthly and annual prices and limits, set by the platform owner. Withdrawn, never deleted. */
 class PlanTierController extends Controller
 {
     /** Every tier, withdrawn ones included, in the order they're offered. */
@@ -21,7 +21,7 @@ class PlanTierController extends Controller
     public function store(SavePlanTierRequest $request): PlanTierResource
     {
         $tier = PlanTier::create($request->validated());
-        AuditLog::record('plan_tier.created', "Plan {$tier->name} added at ₦".number_format($tier->monthly_price).' a month', $tier);
+        AuditLog::record('plan_tier.created', "Plan {$tier->name} added at ₦".number_format($tier->monthly_price).' a month, ₦'.number_format($tier->annual_price).' a year', $tier);
 
         return PlanTierResource::make($tier);
     }

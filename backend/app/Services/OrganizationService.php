@@ -41,8 +41,8 @@ class OrganizationService
     }
 
     /**
-     * Self sign-up (POST /auth/register): a new organization on the free
-     * plan, with the person signing up as its first admin on the password
+     * Self sign-up (POST /auth/register): a new organization on a 30-day
+     * trial, with the person signing up as its first admin on the password
      * they chose. They're sent a link to confirm their email, and can do
      * nothing else until they have (EnsureAccountUsable).
      *
@@ -54,7 +54,7 @@ class OrganizationService
         return DB::transaction(function () use ($data) {
             $organization = Organization::create([
                 'name' => $data['organization_name'],
-                'plan' => Plan::Free,
+                'plan' => Plan::Trial,
                 'contact_name' => $data['name'],
                 'contact_email' => $data['email'],
                 'contact_phone' => $data['phone'] ?? null,
@@ -70,7 +70,7 @@ class OrganizationService
                 'is_active' => true,
                 'must_change_password' => false,
             ]));
-            AuditLog::record('organization.signed_up', "{$admin->name} ({$admin->email}) signed up {$organization->name} on the free plan", $organization, actor: $admin);
+            AuditLog::record('organization.signed_up', "{$admin->name} ({$admin->email}) signed up {$organization->name} on a trial to {$organization->trial_ends_at->toDateString()}", $organization, actor: $admin);
             AccountMail::verifyEmail($admin);
 
             return [$organization, $admin];

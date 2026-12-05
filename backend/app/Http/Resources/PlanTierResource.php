@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A paid plan tier: price and limits. Every tier unlocks the same paid features.
+ * A paid plan tier: monthly and annual prices, and limits. Every tier unlocks the same paid features.
  *
  * @mixin PlanTier
  */
@@ -21,6 +21,8 @@ class PlanTierResource extends JsonResource
             'description' => $this->description,
             /** Whole naira a month. */
             'monthly_price' => $this->monthly_price,
+            /** Whole naira a year. */
+            'annual_price' => $this->annual_price,
             /** Open facilities (SDPs); null = no limit. */
             'max_facilities' => $this->max_facilities,
             /** Active accounts, every role together; null = no limit. */

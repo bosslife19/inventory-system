@@ -18,8 +18,11 @@ interface Props {
  * An organization's details and plan. Setting one up can also make its first
  * admin, whose temporary password comes back once. Organizations pay
  * online on their Billing page; a payment made another way is recorded here
- * by setting the plan, its tier and its last day.
+ * by setting the plan, its tier and its last day. A new organization starts
+ * on a 30-day trial, which can be extended here.
  */
+
+type SettablePlan = Exclude<Plan, 'expired'>
 export function OrganizationForm({ organization: o, onCreated, onSaved, onCancel }: Props) {
   const create = useCreateOrganization()
   const update = useUpdateOrganization(o?.id ?? 0)
@@ -28,10 +31,11 @@ export function OrganizationForm({ organization: o, onCreated, onSaved, onCancel
   const [contactEmail, setContactEmail] = useState(o?.contact_email ?? '')
   const [contactPhone, setContactPhone] = useState(o?.contact_phone ?? '')
   const [address, setAddress] = useState(o?.address ?? '')
-  const [plan, setPlan] = useState<Plan>(o?.plan ?? 'paid')
+  const [plan, setPlan] = useState<SettablePlan>(o?.plan === 'paid' ? 'paid' : 'trial')
   const [tierId, setTierId] = useState<number | null>(o?.plan_tier_id ?? null)
   const tiers = usePlanTiers()
   const [paidUntil, setPaidUntil] = useState(o?.paid_until ?? '')
+  const [trialEnds, setTrialEnds] = useState(o?.trial_ends_at ?? '')
   const [notes, setNotes] = useState(o?.notes ?? '')
   const [adminName, setAdminName] = useState('')
   const [adminEmail, setAdminEmail] = useState('')
@@ -58,6 +62,8 @@ export function OrganizationForm({ organization: o, onCreated, onSaved, onCancel
       plan,
       plan_tier_id: plan === 'paid' ? tierId : null,
       paid_until: plan === 'paid' && paidUntil ? paidUntil : null,
+      // Kept as it was on a paid plan, so switching back to trial knows when it ended.
+      trial_ends_at: plan === 'trial' ? trialEnds || null : (o?.trial_ends_at ?? null),
       notes: notes.trim() || null,
     }
     const onError = (err: Error) => setErrors(fieldErrors(err))
@@ -96,10 +102,10 @@ export function OrganizationForm({ organization: o, onCreated, onSaved, onCancel
       </div>
 
       <div className="field-row">
-        <Field label="Plan" error={errors.plan} hint="Free: one facility, one account per role. Paid adds dispatches, reorder requests, scanning, push and imports.">
-          <select value={plan} onChange={(e) => setPlan(e.target.value as Plan)}>
+        <Field label="Plan" error={errors.plan} hint="Trial: everything, no limits. Either becomes read-only after its last day.">
+          <select value={plan} onChange={(e) => setPlan(e.target.value as SettablePlan)}>
+            <option value="trial">Free trial</option>
             <option value="paid">Paid</option>
-            <option value="free">Free</option>
           </select>
         </Field>
         <Field label="Tier" error={errors.plan_tier_id} hint={plan === 'paid' ? 'Its facility and account limits.' : 'Only for the paid plan.'}>
@@ -107,7 +113,7 @@ export function OrganizationForm({ organization: o, onCreated, onSaved, onCancel
             <option value="">No limits</option>
             {tiers.data?.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name} — {formatNaira(t.monthly_price)}/month{t.is_active ? '' : ' (withdrawn)'}
+                {t.name} — {formatNaira(t.monthly_price)}/month, {formatNaira(t.annual_price)}/year{t.is_active ? '' : ' (withdrawn)'}
               </option>
             ))}
           </select>
@@ -115,9 +121,15 @@ export function OrganizationForm({ organization: o, onCreated, onSaved, onCancel
       </div>
 
       <div className="field-row">
-        <Field label="Paid until" error={errors.paid_until} hint={plan === 'paid' ? 'Last day of the paid plan. Leave empty for no end date.' : 'Only for the paid plan.'}>
-          <input type="date" value={paidUntil} disabled={plan !== 'paid'} onChange={(e) => setPaidUntil(e.target.value)} />
-        </Field>
+        {plan === 'trial' ? (
+          <Field label="Trial ends" error={errors.trial_ends_at} hint="Last day of the trial. Leave empty for 30 days from today.">
+            <input type="date" value={trialEnds} onChange={(e) => setTrialEnds(e.target.value)} />
+          </Field>
+        ) : (
+          <Field label="Paid until" error={errors.paid_until} hint="Last day of the paid plan. Leave empty for no end date.">
+            <input type="date" value={paidUntil} onChange={(e) => setPaidUntil(e.target.value)} />
+          </Field>
+        )}
       </div>
 
       <Field label="Your notes" error={errors.notes} hint="Payments, invoice numbers, agreements — never shown to the organization.">

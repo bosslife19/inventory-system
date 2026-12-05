@@ -14,7 +14,8 @@ const dateTime = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
   timeZone: 'Africa/Lagos',
 })
-const months = (n: number) => (n === 1 ? '1 month' : `${n} months`)
+const cycle = (p: Payment) =>
+  p.billing_cycle === 'annual' ? 'Annual' : p.months === 1 ? 'Monthly' : `${p.months} months`
 
 /** Paystack payments for a plan tier: the organization's own (Billing) or one organization's (owner console). */
 export function PaymentTable({ payments }: { payments: Payment[] }) {
@@ -40,7 +41,7 @@ export function PaymentTable({ payments }: { payments: Payment[] }) {
               <td>
                 <div className="cell-title">{p.plan_tier.name}</div>
                 <div className="muted small">
-                  {months(p.months)}
+                  {cycle(p)}
                   {p.paid_by ? ` · ${p.paid_by}` : ''}
                 </div>
               </td>

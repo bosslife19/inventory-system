@@ -154,7 +154,7 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
                 <ClipboardList size={18} /> Request reorder
               </button>
             ) : (
-              <LockedAction feature="supply_chain" label="Request reorder" icon={<ClipboardList size={18} />} />
+              <LockedAction label="Request reorder" icon={<ClipboardList size={18} />} />
             ))}
           {canRecord &&
             isStore &&
@@ -163,7 +163,7 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
                 <Send size={18} /> Issue to facility
               </button>
             ) : (
-              <LockedAction feature="supply_chain" label="Issue to facility" icon={<Send size={18} />} />
+              <LockedAction label="Issue to facility" icon={<Send size={18} />} />
             ))}
           {canRecord && (
             <BulkImportButton

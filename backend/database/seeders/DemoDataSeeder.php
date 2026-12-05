@@ -35,7 +35,7 @@ use RuntimeException;
  * are capped at what's on hand (which is how the stock-out scenario arises).
  *
  * All users have password "password", the platform owner (owner@demo.test)
- * and a free-plan partner admin (admin@partner.test) included. Requires
+ * and a partner admin whose trial has ended (admin@partner.test) included. Requires
  * NigeriaStatesLgasSeeder.
  */
 class DemoDataSeeder extends Seeder
@@ -190,8 +190,8 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
-     * The platform owner (owner@demo.test), and a second organization on the
-     * free plan with just an admin (admin@partner.test), to see the paywall.
+     * The platform owner (owner@demo.test), and a second organization whose
+     * trial has ended, with just an admin (admin@partner.test), to see it read-only.
      */
     private function seedPlatform(): void
     {
@@ -199,7 +199,9 @@ class DemoDataSeeder extends Seeder
             'name' => 'Platform Owner', 'email' => 'owner@demo.test', 'password' => 'password', 'role' => UserRole::Owner,
         ]);
 
-        $partner = Organization::create(['name' => 'Demo Partner (free plan)', 'plan' => Plan::Free, 'contact_email' => 'admin@partner.test']);
+        $partner = Organization::create([
+            'name' => 'Demo Partner (trial ended)', 'plan' => Plan::Trial, 'trial_ends_at' => Organization::today()->subDay(), 'contact_email' => 'admin@partner.test',
+        ]);
         Facility::ensureStores($partner->id);
         User::create([
             'organization_id' => $partner->id, 'name' => 'Partner Admin', 'email' => 'admin@partner.test', 'password' => 'password', 'role' => UserRole::Admin,

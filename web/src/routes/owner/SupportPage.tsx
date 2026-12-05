@@ -164,8 +164,10 @@ function Conversation({
           {c && (
             <div className="muted small" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2 }}>
               {c.organization.name}{' '}
-              <span className={`badge ${c.organization.plan === 'paid' ? 'badge-ok' : 'badge-neutral'}`}>
-                {c.organization.plan === 'paid' ? 'Paid' : 'Free'}
+              <span
+                className={`badge ${c.organization.plan === 'paid' ? 'badge-ok' : c.organization.plan === 'trial' ? 'badge-notice' : 'badge-neutral'}`}
+              >
+                {{ paid: 'Paid', trial: 'Trial', expired: 'Ended' }[c.organization.plan]}
               </span>
             </div>
           )}

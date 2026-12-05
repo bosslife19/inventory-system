@@ -67,7 +67,7 @@ export function StorePanel({ store, user }: { store: { id: number; name: string 
                     <Send size={17} /> Issue to facility
                   </button>
                 ) : (
-                  <LockedAction feature="supply_chain" label="Issue to facility" icon={<Send size={17} />} />
+                  <LockedAction label="Issue to facility" icon={<Send size={17} />} />
                 )}
               </>
             ) : (

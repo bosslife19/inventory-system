@@ -10,7 +10,7 @@ Thanks, {{ $name }}. {{ $organization }} is paid up on {{ $platform }}.
 <x-mail::table>
 | | |
 |:--|:--|
-| Plan | {{ $tier }}, {{ $months }} {{ $months === 1 ? 'month' : 'months' }} |
+| Plan | {{ $tier }}, {{ $months === 12 ? 'annual (12 months)' : 'monthly' }} |
 | Amount | **{{ $amount }}** |
 | Paid | {{ $paidAt }}{{ $channel ? ' · '.$channel : '' }} |
 | Paid period | {{ $periodStart }} – {{ $periodEnd }} |

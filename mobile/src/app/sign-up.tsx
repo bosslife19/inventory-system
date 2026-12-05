@@ -12,8 +12,8 @@ import { type SignUp as Details, useSession } from '@/lib/session';
 const EMPTY: Details = { organization_name: '', name: '', email: '', phone: '', password: '' };
 
 /**
- * Self sign-up: a new organization on the free plan, with this person as its
- * admin, signed in straight away. The platform owner upgrades it once paid.
+ * Self sign-up: a new organization on a 30-day free trial, with this person
+ * as its admin, signed in straight away. They subscribe on the web Billing page.
  */
 export default function SignUp() {
   const { signUp } = useSession();
@@ -52,7 +52,7 @@ export default function SignUp() {
     <AuthShell
       headline="Set up your organization’s stock cards."
       title="Create an account"
-      subtitle="Free plan: Stock Cards, alerts and reports. You’ll be the admin and add facilities and staff from the web dashboard."
+      subtitle="30-day free trial with every feature. You’ll be the admin and add facilities and staff from the web dashboard."
       footer={
         <>
           <Text variant="small" style={{ color: '#dbe3f1' }}>

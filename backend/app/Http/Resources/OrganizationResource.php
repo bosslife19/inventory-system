@@ -34,11 +34,13 @@ class OrganizationResource extends JsonResource
             'plan_tier' => $this->tier ? [
                 'id' => $this->tier->id, 'name' => $this->tier->name, 'max_facilities' => $this->tier->max_facilities, 'max_accounts' => $this->tier->max_accounts,
             ] : null,
+            /** Last day of the trial (Y-m-d). */
+            'trial_ends_at' => $this->trial_ends_at?->toDateString(),
             /** Last day of the paid plan (Y-m-d); null = no end date. */
             'paid_until' => $this->paid_until?->toDateString(),
-            /** "free" once a paid plan has passed its last day. */
+            /** "expired" (read-only) once a trial or paid plan has passed its last day. */
             'effective_plan' => $this->effectivePlan(),
-            /** Days left on a paid plan with an end date, today included; null otherwise. */
+            /** Days left on a trial, or a paid plan with an end date, today included; null otherwise. */
             'days_left' => $this->daysLeft(),
             /** @var list<string> */
             'features' => array_map(fn (Feature $f) => $f->value, $this->features()),

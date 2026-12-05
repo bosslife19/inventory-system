@@ -11,9 +11,10 @@ import type { PlanTier } from '../../lib/types'
 const limit = (n: number | null, noun: string) => (n === null ? `Unlimited ${noun}` : `${formatQty(n)} ${noun}`)
 
 /**
- * The paid plan tiers organizations buy on their Billing page (Paystack):
- * a monthly price and caps on open facilities and active accounts. Every
- * tier unlocks every paid feature. Tiers are withdrawn, never deleted.
+ * The plan tiers organizations buy on their Billing page (Paystack) once
+ * their 30-day trial ends: a monthly and an annual price, and caps on open
+ * facilities and active accounts. Every tier includes every feature. Tiers
+ * are withdrawn, never deleted.
  */
 export function PlansPage() {
   const tiers = usePlanTiers()
@@ -26,7 +27,8 @@ export function PlansPage() {
           <p className="eyebrow">Owner console</p>
           <h1>Plans & prices</h1>
           <p className="muted">
-            What organizations pay through Paystack. Every plan unlocks every paid feature; plans differ by limits.
+            What organizations pay through Paystack, monthly or annually, after their 30-day free trial. Every plan
+            includes every feature; plans differ by limits.
           </p>
         </div>
         <div className="head-actions">
@@ -53,6 +55,7 @@ export function PlansPage() {
                 <tr>
                   <th>Plan</th>
                   <th className="num">Per month</th>
+                  <th className="num">Per year</th>
                   <th>Facilities</th>
                   <th>Accounts</th>
                   <th>Status</th>
@@ -67,6 +70,7 @@ export function PlansPage() {
                       {t.description && <div className="muted small">{t.description}</div>}
                     </td>
                     <td className="num nowrap">{formatNaira(t.monthly_price)}</td>
+                    <td className="num nowrap">{formatNaira(t.annual_price)}</td>
                     <td className="nowrap">{limit(t.max_facilities, 'open')}</td>
                     <td className="nowrap">{limit(t.max_accounts, 'active')}</td>
                     <td>
@@ -120,6 +124,7 @@ function PlanTierForm({ tier, onDone }: { tier?: PlanTier; onDone: () => void })
   const [name, setName] = useState(tier?.name ?? '')
   const [description, setDescription] = useState(tier?.description ?? '')
   const [price, setPrice] = useState(tier ? String(tier.monthly_price) : '')
+  const [annual, setAnnual] = useState(tier ? String(tier.annual_price) : '')
   const [facilities, setFacilities] = useState(tier?.max_facilities != null ? String(tier.max_facilities) : '')
   const [accounts, setAccounts] = useState(tier?.max_accounts != null ? String(tier.max_accounts) : '')
   const [order, setOrder] = useState(String(tier?.sort_order ?? 0))
@@ -135,6 +140,7 @@ function PlanTierForm({ tier, onDone }: { tier?: PlanTier; onDone: () => void })
       name: name.trim(),
       description: description.trim() || null,
       monthly_price: whole(price),
+      annual_price: whole(annual),
       max_facilities: optional(facilities),
       max_accounts: optional(accounts),
       sort_order: whole(order) || 0,
@@ -143,6 +149,7 @@ function PlanTierForm({ tier, onDone }: { tier?: PlanTier; onDone: () => void })
     const found: Record<string, string> = {}
     if (!body.name) found.name = 'Name the plan.'
     if (!(body.monthly_price >= 100)) found.monthly_price = 'Enter the monthly price in naira (at least ₦100).'
+    if (!(body.annual_price >= 100)) found.annual_price = 'Enter the annual price in naira (at least ₦100).'
     if (body.max_facilities !== null && !(body.max_facilities >= 1))
       found.max_facilities = 'A whole number, or empty for no limit.'
     if (body.max_accounts !== null && !(body.max_accounts >= 1))
@@ -159,8 +166,19 @@ function PlanTierForm({ tier, onDone }: { tier?: PlanTier; onDone: () => void })
         <Field label="Plan name" error={errors.name}>
           <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
         </Field>
+      </div>
+      <div className="field-row">
         <Field label="Price per month (₦)" error={errors.monthly_price}>
           <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} autoComplete="off" />
+        </Field>
+        <Field
+          label="Price per year (₦)"
+          hint={
+            whole(price) >= 100 ? `12 months would be ${formatNaira(whole(price) * 12)}` : 'Usually less than 12 months'
+          }
+          error={errors.annual_price}
+        >
+          <input inputMode="numeric" value={annual} onChange={(e) => setAnnual(e.target.value)} autoComplete="off" />
         </Field>
       </div>
       <Field label="Short description" hint="Shown to admins on their Billing page" error={errors.description}>

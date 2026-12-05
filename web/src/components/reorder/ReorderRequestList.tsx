@@ -131,7 +131,7 @@ export function ReorderRequestList({ facilityId, direction, canAct, hideWhenEmpt
                               <Send size={14} /> Send stock
                             </button>
                           ) : (
-                            <LockedAction feature="supply_chain" label="Send stock" icon={<Send size={14} />} className="btn btn-ghost btn-sm" />
+                            <LockedAction label="Send stock" icon={<Send size={14} />} className="btn btn-ghost btn-sm" />
                           )}{' '}
                           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAnswering({ request: r, action: 'reject' })}>
                             Decline

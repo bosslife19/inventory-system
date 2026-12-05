@@ -8,7 +8,7 @@ import { LockedAction } from '../../components/plan/Paid'
 import { Modal } from '../../components/ui/Modal'
 import { useLgaFacilities, useLgas, useSaveFacility } from '../../lib/admin-queries'
 import { fieldErrors } from '../../lib/api-client'
-import { facilitiesFull, onPaidPlan } from '../../lib/plan'
+import { facilitiesFull, isReadOnly } from '../../lib/plan'
 import { useStates } from '../../lib/queries'
 import type { Facility, FacilityType } from '../../lib/types'
 import { useUser } from '../../lib/user-context'
@@ -36,7 +36,7 @@ export function FacilitiesPage() {
   const [editing, setEditing] = useState<Facility | 'new' | null>(null)
   const lga = lgas.data?.find((l) => l.id === lgaId)
   const user = useUser()
-  const atLimit = facilitiesFull(user) // free plan: its one facility; paid tier: its max_facilities
+  const atLimit = facilitiesFull(user) // paid tier: its max_facilities
   const max = user.organization?.limits?.max_facilities
 
   return (
@@ -55,16 +55,15 @@ export function FacilitiesPage() {
             intro="Add many facilities (SDPs) at once, in any states and LGAs. Each row names its state and LGA as they appear here."
             invalidates={[['lga-facilities']]}
           />
-          {atLimit ? (
+          {atLimit || isReadOnly(user) ? (
             <LockedAction
-              feature="multiple_facilities"
               label="New facility"
               icon={<Plus size={18} />}
               className="btn btn-primary"
               reason={
-                onPaidPlan(user)
+                atLimit
                   ? `Your ${user.organization?.tier?.name ?? ''} plan allows ${max} open facilities, and they’re all in use. Close one, or move to a bigger plan.`
-                  : 'The free plan has one open facility, and yours is already set up. Close it to add a different one.'
+                  : undefined
               }
             />
           ) : (
@@ -258,9 +257,7 @@ function FacilityForm({ facility, lgaId, onDone }: { facility?: Facility; lgaId:
             Open
             <small>
               {cantReopen
-                ? onPaidPlan(user)
-                  ? 'Your plan’s open facilities are all in use. Close another first, or move to a bigger plan, to reopen this one.'
-                  : 'The free plan has one open facility, and another is open. Close it first to reopen this one.'
+                ? 'Your plan’s open facilities are all in use. Close another first, or move to a bigger plan, to reopen this one.'
                 : 'Untick to close it: no new Stock Card entries; its history and accounts stay.'}
             </small>
           </span>
