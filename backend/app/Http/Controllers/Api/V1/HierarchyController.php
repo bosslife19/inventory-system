@@ -103,6 +103,7 @@ class HierarchyController extends Controller
      */
     public function units(Request $request, HierarchyScope $scope): AnonymousResourceCollection
     {
+        $this->queryBooleans($request, 'include_inactive');
         $filters = $request->validate([
             'parent_id' => ['nullable', 'integer'],
             'org_level_id' => ['nullable', 'integer'],

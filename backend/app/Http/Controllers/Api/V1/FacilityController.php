@@ -36,6 +36,7 @@ class FacilityController extends Controller
      */
     public function search(Request $request, HierarchyScope $scope): AnonymousResourceCollection
     {
+        $this->queryBooleans($request, 'stores', 'include_inactive');
         $filters = $request->validate([
             /** Name contains. */
             'q' => ['nullable', 'string', 'max:100'],

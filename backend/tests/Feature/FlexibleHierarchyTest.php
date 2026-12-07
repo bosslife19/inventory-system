@@ -114,6 +114,10 @@ it('lets the admin reshape the hierarchy into its own levels, units and roles', 
         ->assertJsonPath('data.permissions', ['record_stock', 'dispatch', 'manage_users', 'view_reports']);
 
     // Units read as a tree.
+    // Clients send query booleans as "true" / "false".
+    $this->actingAs($this->admin->fresh())->getJson("/api/v1/units?parent_id={$a['hq']['id']}&include_inactive=true")->assertOk()
+        ->assertJsonPath('data.0.name', 'North');
+    $this->getJson('/api/v1/facilities?stores=true&include_inactive=false')->assertOk();
     $this->actingAs($this->admin->fresh())->getJson("/api/v1/units?parent_id={$a['hq']['id']}")->assertOk()
         ->assertJsonPath('data.0.name', 'North')->assertJsonPath('data.0.child_count', 1);
     $this->getJson("/api/v1/units/{$a['branch']['id']}")->assertOk()
