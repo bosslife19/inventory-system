@@ -4,9 +4,10 @@ namespace App\Http\Requests;
 
 use App\Data\StockLevels;
 use App\Enums\UnitOfMeasure;
-use App\Enums\UserRole;
+use App\Enums\Permission;
 use App\Models\Product;
 use App\Models\StockTransaction;
+use App\Support\HierarchyScope;
 use App\Support\Tenant;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,7 +28,11 @@ class SaveProductRequest extends FormRequest
     public function authorize(): Response
     {
         $product = $this->product();
-        if ($product === null || $this->user()->role === UserRole::Admin || $product->created_by === $this->user()->id) {
+        $scope = HierarchyScope::for($this->user());
+        if ($product === null) {
+            return $scope->can(Permission::AddProducts) ? Response::allow() : Response::deny('Your role can’t add products.');
+        }
+        if ($scope->can(Permission::ManageCatalog) || ($product->created_by === $this->user()->id && $scope->can(Permission::AddProducts))) {
             return Response::allow();
         }
 

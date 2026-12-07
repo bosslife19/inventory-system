@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Data\AreaStockSummary;
+use App\Models\OrgUnit;
 use App\Models\State;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -13,12 +14,15 @@ class AreaStockSummaryResource extends JsonResource
     public function toArray(Request $request): array
     {
         $isState = $this->node instanceof State;
+        $isUnit = $this->node instanceof OrgUnit;
 
         return [
-            /** @var 'lga'|'state' */
-            'level' => $isState ? 'state' : 'lga',
+            /** @var 'lga'|'state'|'unit' */
+            'level' => $isUnit ? 'unit' : ($isState ? 'state' : 'lga'),
             'id' => $this->node->id,
             'name' => $this->node->name,
+            /** Units only: the name of their level ("Region", "Branch"). */
+            'level_name' => $isUnit ? $this->node->level?->name : null,
             /** States only. */
             'geopolitical_zone' => $isState ? $this->node->geopolitical_zone : null,
             'facility_count' => $this->facilityCount,

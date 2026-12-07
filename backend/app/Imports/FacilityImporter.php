@@ -2,7 +2,8 @@
 
 namespace App\Imports;
 
-use App\Enums\UserRole;
+use App\Enums\Permission;
+use App\Support\HierarchyScope;
 use App\Http\Requests\SaveFacilityRequest;
 use App\Models\Facility;
 use App\Models\Lga;
@@ -33,7 +34,7 @@ class FacilityImporter extends Importer
 
     public function authorize(User $user, ?Facility $facility): Response
     {
-        return $user->role === UserRole::Admin ? Response::allow() : Response::deny('Only admins manage facilities.');
+        return HierarchyScope::for($user)->can(Permission::ManageFacilities) ? Response::allow() : Response::deny('Only admins manage facilities.');
     }
 
     public function import(array $row, User $user, ?Facility $facility): array

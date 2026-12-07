@@ -62,6 +62,9 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   federal_officer: 'Federal officer',
   admin: 'Administrator',
   owner: 'Platform owner',
+  // An organization's own roles: show the user's role_name where there is one.
+  officer: 'Officer',
+  staff: 'Staff',
 };
 
 /** Today in Nigeria, YYYY-MM-DD — the backend's business timezone. */

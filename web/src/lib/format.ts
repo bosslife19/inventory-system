@@ -117,6 +117,9 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   federal_officer: 'Federal officer',
   admin: 'Administrator',
   owner: 'Platform owner',
+  // An organization's own roles: show the user's role_name where there is one.
+  officer: 'Officer',
+  staff: 'Staff',
 }
 
 /** Today's date in Nigeria, YYYY-MM-DD — matches the backend's business timezone. */

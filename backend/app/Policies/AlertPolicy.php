@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Models\Alert;
 use App\Models\User;
 use App\Support\HierarchyScope;
@@ -18,8 +19,9 @@ class AlertPolicy
         return HierarchyScope::for($user)->canViewFacility($alert->facility);
     }
 
+    /** Acknowledge / resolve: also needs manage_alerts. */
     public function update(User $user, Alert $alert): bool
     {
-        return $this->view($user, $alert);
+        return $this->view($user, $alert) && HierarchyScope::for($user)->can(Permission::ManageAlerts);
     }
 }

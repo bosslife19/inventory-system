@@ -72,8 +72,37 @@ organization, on the paid plan with no end date.
 `id, state_id (fk), name, created_at, updated_at`
 unique on `(state_id, name)`
 
-**facilities** (the SDPs, and one store per LGA / state / the nation)
-`id, lga_id (nullable fk), state_id (nullable fk), name, type (enum: health_center|hospital|pharmacy|warehouse|other), store_level (nullable enum: lga|state|national), store_key (nullable string), address, latitude, longitude, phone, is_active, created_at, updated_at`
+**org_levels** (an organization's own tiers, top down)
+`id, organization_id (fk), name, depth (0 = top; unique per organization, kept so by the code), key (nullable: national|state|lga on the default template), has_store (bool: each unit at this level gets a store), store_supplies_subtree (bool: its stores may dispatch to outlets anywhere below, not only those on the unit itself), created_at, updated_at`
+
+**org_units** (the places in that hierarchy — a tree)
+`id, organization_id (fk), org_level_id (fk), parent_id (nullable fk org_units), name, state_id (nullable fk: optional link to a real state), lga_id (nullable fk: optional link to a real LGA), geo_key (nullable: national|state:12|lga:345 on the default template; unique per organization), path (ancestors and itself, "/1/5/40/"), is_active, created_at, updated_at`
+
+> **The default template** (every organization starts on it and keeps it
+> unless its admin changes it): levels Federal → State → LGA, a unit for the
+> nation ("Nigeria"), each state and each LGA, with SDPs on their LGA's unit
+> and a store per unit. `App\Support\DefaultHierarchy` installs it (the
+> 2026-12-07 migration did so for every existing organization) and creates
+> single units on demand, so a facility or officer saved with only an LGA /
+> state still lands on the right unit.
+>
+> A unit's parent is at a higher level (not necessarily the one directly
+> above, so a new level can be slotted in and units moved under it bit by
+> bit); only the top level's units have none. `path` makes a subtree one
+> `LIKE '/1/5/%'` query; moving a unit rewrites its subtree's paths.
+
+**roles** (an organization's roles)
+`id, organization_id (fk), name (unique per organization), key (nullable: admin|federal_officer|state_officer|lga_officer|sdp_staff on the default template), scope (organization|unit|facility), org_level_id (nullable fk: unit-scoped roles' level), permissions (json list, see ROLES_AND_PERMISSIONS.md), manageable_role_ids (json list of role ids its holders may give and manage), is_active, created_at, updated_at`
+
+> The admin role always has every permission and manages every role.
+
+**facilities** (outlets — SDPs by default — and one store per unit)
+`id, lga_id (nullable fk), state_id (nullable fk), org_unit_id (fk org_units), name, type (enum: health_center|hospital|pharmacy|warehouse|other), store_level (nullable enum: lga|state|national), is_store (bool), store_key (nullable string), address, latitude, longitude, phone, is_active, created_at, updated_at`
+
+> `is_store` says whether the row is a unit's store or an outlet; every
+> facility belongs to a unit (`org_unit_id`) at any level. The rest of this
+> note is the default template, where `store_level` names which node's store
+> it is (null for an organization's own levels' stores: `store_key` = `unit:<id>`).
 
 > `store_level` null = an SDP, which always has `lga_id`. Otherwise the row is
 > the store of a hierarchy node, keeping its own Stock Card on the same
@@ -90,10 +119,16 @@ unique on `(state_id, name)`
 ## Identity & access
 
 **users**
-`id, name, email, password, organization_id (nullable fk), role (enum: sdp_staff|lga_officer|state_officer|federal_officer|admin|owner), facility_id (nullable fk), lga_id (nullable fk), state_id (nullable fk), is_active (bool, default true), must_change_password (bool, default false), created_by (nullable fk users), fcm_token (nullable, for push), created_at, updated_at`
+`id, name, email, password, organization_id (nullable fk), role (string: sdp_staff|lga_officer|state_officer|federal_officer|admin|owner, or officer|staff for an organization's own roles), role_id (nullable fk roles; null only for the owner), facility_id (nullable fk), lga_id (nullable fk), state_id (nullable fk), org_unit_id (nullable fk org_units), is_active (bool, default true), must_change_password (bool, default false), created_by (nullable fk users), fcm_token (nullable, for push), created_at, updated_at`
 
-> Exactly one of `facility_id` / `lga_id` / `state_id` is set, matching
-> `role`. `federal_officer`, `admin` and `owner` have all three null.
+> `role_id` is the account's role; `role` is its key for a default role
+> (kept in step with `role_id`), else `officer` (unit- or
+> organization-scoped) / `staff` (facility-scoped). Where it works:
+> `facility_id` for facility-scoped roles, `org_unit_id` for unit-scoped
+> ones, neither for organization-wide ones. Default officers also keep
+> `lga_id` / `state_id` (exactly one of `facility_id` / `lga_id` /
+> `state_id` matches a default role; `federal_officer`, `admin` and `owner`
+> have all three null).
 > `organization_id` is null exactly for `owner`. Email is unique across
 > every organization (it is the sign-in).
 >
@@ -312,7 +347,7 @@ support_messages
 ## Audit log
 
 **audit_events** (append-only — who did what, where, when)
-`id, occurred_at, actor_id (nullable fk users), action (string, e.g. stock.recorded), subject_type (nullable, e.g. stock_transaction | delivery_note | user | product | facility | alert), subject_id (nullable), facility_id, lga_id, state_id (nullable fks — where it happened), summary (string ≤ 500, human-readable), changes (json, nullable), ip (nullable)`
+`id, occurred_at, actor_id (nullable fk users), action (string, e.g. stock.recorded), subject_type (nullable, e.g. stock_transaction | delivery_note | user | product | facility | alert), subject_id (nullable), facility_id, lga_id, state_id (nullable fks — where it happened), org_unit_id (nullable fk org_units: the unit where it happened, which scopes who reads it), summary (string ≤ 500, human-readable), changes (json, nullable), ip (nullable)`
 
 > Written by `App\Support\AuditLog::record()` inside the same DB transaction
 > as the action. Actions: `stock.recorded`; `delivery_note.created|confirmed|rejected`;

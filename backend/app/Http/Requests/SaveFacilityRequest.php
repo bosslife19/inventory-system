@@ -2,7 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UserRole;
+use App\Enums\Permission;
+use App\Support\HierarchyScope;
 use App\Models\Facility;
 use App\Support\Tenant;
 use Illuminate\Auth\Access\Response;
@@ -21,7 +22,7 @@ class SaveFacilityRequest extends FormRequest
 
     public function authorize(): Response
     {
-        if ($this->user()->role !== UserRole::Admin) {
+        if (! HierarchyScope::for($this->user())->can(Permission::ManageFacilities)) {
             return Response::deny('Only admins manage facilities.');
         }
 
@@ -34,13 +35,18 @@ class SaveFacilityRequest extends FormRequest
     {
         $facility = $this->facility();
         $required = $facility ? 'sometimes' : 'required';
-        $lgaId = $facility?->lga_id ?? $this->integer('lga_id');
+        $lgaId = $facility?->lga_id ?? ($this->integer('lga_id') ?: null);
+        $unitId = $facility?->org_unit_id ?? ($this->integer('org_unit_id') ?: null);
+        // Unique among the facilities of its LGA, or of its unit when it has no LGA.
+        $unique = Rule::unique('facilities', 'name')->where('organization_id', Tenant::id())->ignore($facility);
+        $unique = $lgaId ? $unique->where('lga_id', $lgaId) : $unique->where('org_unit_id', $unitId);
 
         return [
-            /** Create only: the LGA it sits in. */
-            'lga_id' => $facility ? ['prohibited'] : ['required', 'integer', Rule::exists('lgas', 'id')],
-            'name' => [$required, 'string', 'max:255',
-                Rule::unique('facilities', 'name')->where('organization_id', Tenant::id())->where('lga_id', $lgaId)->ignore($facility)],
+            /** Create only: the LGA it sits in (default hierarchy); or give org_unit_id. */
+            'lga_id' => $facility ? ['prohibited'] : ['required_without:org_unit_id', 'nullable', 'integer', Rule::exists('lgas', 'id')],
+            /** The unit it belongs to, at any level; defaults to its LGA's unit. Can be changed later (moving it within the hierarchy). */
+            'org_unit_id' => [$facility ? 'sometimes' : 'required_without:lga_id', 'nullable', 'integer', Rule::exists('org_units', 'id')->where('organization_id', Tenant::id())->where('is_active', true)],
+            'name' => [$required, 'string', 'max:255', $unique],
             'type' => [$required, Rule::in(self::TYPES)],
             'address' => ['nullable', 'string', 'max:255'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],

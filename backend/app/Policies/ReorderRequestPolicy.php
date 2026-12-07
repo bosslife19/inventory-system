@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Enums\StoreLevel;
 use App\Models\Facility;
 use App\Models\ReorderRequest;
@@ -18,10 +19,14 @@ class ReorderRequestPolicy
 {
     public function create(User $user, Facility $facility): Response
     {
+        $scope = HierarchyScope::for($user);
+
         return match (true) {
             ! $facility->is_active => Response::deny('This facility is inactive.'),
             $facility->store_level === StoreLevel::National => Response::deny('The National Store has no store above it to ask.'),
-            ! HierarchyScope::for($user)->canOperate($facility) => Response::deny('You can only request stock for your own facility or store.'),
+            $facility->isStore() && $facility->orgUnit?->isRoot() => Response::deny("{$facility->name} has no store above it to ask."),
+            ! $scope->canOperate($facility) => Response::deny('You can only request stock for your own facility or store.'),
+            ! $scope->can(Permission::RequestReorders) => Response::deny('Your role can’t request stock.'),
             default => Response::allow(),
         };
     }
@@ -35,14 +40,18 @@ class ReorderRequestPolicy
 
     public function respond(User $user, ReorderRequest $request): Response
     {
-        return HierarchyScope::for($user)->canOperate($request->supplier)
-            ? Response::allow()
-            : Response::deny('Only the officers who keep '.$request->supplier->name.' can answer this request.');
+        $scope = HierarchyScope::for($user);
+
+        return match (true) {
+            ! $scope->canOperate($request->supplier) => Response::deny('Only the officers who keep '.$request->supplier->name.' can answer this request.'),
+            ! $scope->can(Permission::FulfilReorders) => Response::deny('Your role can’t answer stock requests.'),
+            default => Response::allow(),
+        };
     }
 
     public function cancel(User $user, ReorderRequest $request): Response
     {
-        return HierarchyScope::for($user)->canOperate($request->facility)
+        return HierarchyScope::for($user)->canDo(Permission::RequestReorders, $request->facility)
             ? Response::allow()
             : Response::deny('Only the requesting facility can cancel this request.');
     }

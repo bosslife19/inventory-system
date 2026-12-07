@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Contracts\PushSender;
 use App\Enums\AlertType;
 use App\Enums\Feature;
-use App\Enums\UserRole;
+use App\Enums\RoleScope;
 use App\Models\Alert;
 use App\Models\Facility;
+use App\Models\OrgUnit;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Support\HierarchyScope;
@@ -25,7 +27,6 @@ use Carbon\CarbonImmutable;
  */
 class AlertDigest
 {
-    public const ROLES = [UserRole::LgaOfficer, UserRole::StateOfficer, UserRole::FederalOfficer, UserRole::Admin];
 
     public function __construct(private readonly PushSender $push) {}
 
@@ -37,8 +38,8 @@ class AlertDigest
 
         User::query()
             ->where('is_active', true)
-            ->whereIn('role', self::ROLES)
-            ->with(['lga', 'state', 'organization'])
+            ->whereIn('role_id', Role::withoutGlobalScope(Role::ORGANIZATION_SCOPE)->whereIn('scope', [RoleScope::Unit, RoleScope::Organization])->select('id'))
+            ->with(['orgUnit.level', 'organization'])
             ->orderBy('id')
             ->chunkById(200, function ($users) use ($now, &$sent) {
                 foreach ($users as $user) {
@@ -134,12 +135,15 @@ class AlertDigest
         return ucfirst(implode(', ', $parts));
     }
 
+    /** "Kaduna North LGA", "Kaduna State"; the top unit's name (Nigeria) for the top and organization-wide roles. */
     private function areaName(User $user): string
     {
-        return match ($user->role) {
-            UserRole::LgaOfficer => "{$user->lga?->name} LGA",
-            UserRole::StateOfficer => "{$user->state?->name} State",
-            default => 'Nigeria',
-        };
+        $unit = $user->orgUnit;
+        if ($unit && ! $unit->isRoot()) {
+            return $unit->label();
+        }
+
+        return OrgUnit::withoutGlobalScope(OrgUnit::ORGANIZATION_SCOPE)->where('organization_id', $user->organization_id)
+            ->whereNull('parent_id')->orderBy('id')->value('name') ?? 'Nigeria';
     }
 }

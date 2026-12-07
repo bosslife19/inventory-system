@@ -3,11 +3,10 @@
 namespace App\Services;
 
 use App\Enums\DeliveryNoteStatus;
-use App\Enums\StoreLevel;
 use App\Enums\TransactionType;
 use App\Models\DeliveryNote;
 use App\Models\Facility;
-use App\Models\Lga;
+use App\Models\OrgUnit;
 use App\Models\Product;
 use App\Models\User;
 use App\Support\AuditLog;
@@ -31,24 +30,33 @@ class DispatchService
     public function __construct(private readonly StockLedgerService $ledger) {}
 
     /**
-     * Where a store may dispatch to, one level down the chain: national →
-     * state stores; state → LGA stores and SDPs in the state; LGA → SDPs in
-     * the LGA. Anyone else is an external party — record a plain `issue`.
+     * Where a store may dispatch to, down the hierarchy: the stores of the
+     * units directly below its own, the outlets on its own unit, and — when
+     * its level's stores supply their whole subtree — every outlet below it.
+     * On the default hierarchy: national → state stores; state → LGA stores
+     * and SDPs in the state; LGA → SDPs in the LGA. Anyone else is an
+     * external party — record a plain `issue`.
      *
      * @return Builder<Facility>
      */
     public function destinations(Facility $from): Builder
     {
         $query = Facility::query()->where('organization_id', $from->organization_id)->where('is_active', true)->whereKeyNot($from->id);
+        $unit = $from->isStore() ? OrgUnit::withoutGlobalScope(OrgUnit::ORGANIZATION_SCOPE)->with('level')->find($from->org_unit_id) : null;
+        if ($unit === null) {
+            return $query->whereRaw('1 = 0');
+        }
 
-        return match ($from->store_level) {
-            StoreLevel::National => $query->where('store_level', StoreLevel::State),
-            StoreLevel::State => $query
-                ->whereIn('lga_id', Lga::select('id')->where('state_id', $from->state_id))
-                ->where(fn (Builder $q) => $q->whereNull('store_level')->orWhere('store_level', StoreLevel::Lga)),
-            StoreLevel::Lga => $query->servicePoints()->where('lga_id', $from->lga_id),
-            null => $query->whereRaw('1 = 0'),
-        };
+        $children = OrgUnit::withoutGlobalScope(OrgUnit::ORGANIZATION_SCOPE)->where('parent_id', $unit->id)->where('is_active', true)->select('id');
+        $subtree = OrgUnit::withoutGlobalScope(OrgUnit::ORGANIZATION_SCOPE)->subtreeOf($unit)->select('id');
+
+        return $query->where(fn (Builder $q) => $q
+            ->where(fn (Builder $stores) => $stores->where('is_store', true)->whereIn('org_unit_id', $children))
+            ->orWhere(fn (Builder $outlets) => $outlets->where('is_store', false)->when(
+                $unit->level?->store_supplies_subtree,
+                fn (Builder $o) => $o->whereIn('org_unit_id', $subtree),
+                fn (Builder $o) => $o->where('org_unit_id', $unit->id),
+            )));
     }
 
     public function canDispatchTo(Facility $from, Facility $to): bool

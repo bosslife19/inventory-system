@@ -36,6 +36,10 @@ class UserController extends Controller
         }
         $filters = $request->validate([
             'role' => ['nullable', Rule::enum(UserRole::class)],
+            /** One of the organization's roles. */
+            'role_id' => ['nullable', 'integer'],
+            /** Accounts working in this unit (not below it). */
+            'org_unit_id' => ['nullable', 'integer'],
             'is_active' => ['nullable', 'boolean'],
             /** Name or email contains. */
             'q' => ['nullable', 'string', 'max:100'],
@@ -49,6 +53,8 @@ class UserController extends Controller
         $users = $scope->scopeManagedUsers(User::query())
             ->with(self::RELATIONS)
             ->when($filters['role'] ?? null, fn ($q, $role) => $q->where('role', $role))
+            ->when($filters['role_id'] ?? null, fn ($q, $id) => $q->where('role_id', $id))
+            ->when($filters['org_unit_id'] ?? null, fn ($q, $id) => $q->where('org_unit_id', $id))
             ->when(isset($filters['is_active']), fn ($q) => $q->where('is_active', $request->boolean('is_active')))
             ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$term}%")
@@ -65,7 +71,7 @@ class UserController extends Controller
     /** Create an account on a temporary password (generated unless given), returned once. The free plan has one active account per role (402). */
     public function store(StoreUserRequest $request, UserAdminService $admin): JsonResponse
     {
-        PlanLimits::ensureAccountAllowed($request->user()->organization, UserRole::from($request->validated('role')));
+        PlanLimits::ensureAccountAllowed($request->user()->organization, UserRole::tryFrom((string) $request->validated('role')) ?? UserRole::Officer);
         [$user, $password] = $admin->create($request->validated(), $request->user(), $request->input('temporary_password'));
 
         return response()->json([
@@ -83,8 +89,9 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, User $user, UserAdminService $admin): UserResource
     {
         $role = UserRole::from($request->validated('role', $user->role->value));
+        $roleChanged = $role !== $user->role || ($request->filled('role_id') && $request->integer('role_id') !== $user->role_id);
         $active = $request->has('is_active') ? $request->boolean('is_active') : $user->is_active;
-        if ($active && (! $user->is_active || $role !== $user->role)) {
+        if ($active && (! $user->is_active || $roleChanged)) {
             PlanLimits::ensureAccountAllowed($request->user()->organization, $role, $user);
         }
 

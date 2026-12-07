@@ -37,7 +37,7 @@ human-readable contract and the rules behind it.
   **Email confirmation** below); the admin subscribes on the Billing page.
 - `POST /auth/logout` → 204, revokes the token used for the request.
 - `GET /auth/me` → current user + role + hierarchy node
-  - `<User>` = `{ id, name, email, role, facility_id, lga_id, state_id, node: { level: facility|lga|state|national, id, name, path: [state?, lga?, facility?] }, store: { id, name } | null }`. Clients route on `role` / `node.level`.
+  - `<User>` = `{ id, name, email, role, role_id, role_name, scope: organization|unit|facility, permissions: [string], org_unit: { id, name, level: { id, name }, path: [string] } | null, facility_id, lga_id, state_id, node: { level: facility|lga|state|national|unit, id, name, path: [...] }, store: { id, name } | null }`. Clients route on `role` / `node.level`; `role` is `officer` / `staff` for an organization's own roles (`node.level` `unit` for a unit-scoped one), and `permissions` says which operations to offer (the API re-checks every one).
   - `store`: the store an LGA / State / Federal officer keeps the Stock Card of (see "Stores" below); null for SDP staff and admins. Every facility endpoint works on its id.
   - `is_active`, `must_change_password`, `email_verified`: see below.
   - `organization`: `{ id, name, logo_url | null, plan: trial|paid|expired (in force today; expired = read-only), tier | null,
@@ -136,12 +136,40 @@ records a payment made another way by setting the plan, tier and `paid_until`, o
   `POST /owner/organizations/{id}/admins/{user}/reset-password` → `{ data: <User>, temporary_password }`.
   404 for an account that isn't an admin of that organization. Admins then manage everyone else (Users below).
 
+## Hierarchy and roles (the organization's own)
+Every organization starts on the default template — Federal → State → LGA, SDPs in the LGAs, a store per unit, and the
+roles admin, federal / state / LGA officer and facility staff — and may reshape it. Reading: everyone in the
+organization (units: those in their area). Changing: `manage_hierarchy` (the admin by default); else 403.
+- `GET /hierarchy` → `{ data: { outlet_label, levels: [<Level>], roles: [<Role>], permissions: [{ value, label }] } }`.
+  `<Level>` = `{ id, name, depth (0 = top), key: national|state|lga|null, has_store, store_supplies_subtree, unit_count }`.
+  `<Role>` = `{ id, name, key | null, scope: organization|unit|facility, org_level_id | null, permissions: [string],
+  manageable_role_ids: [int], is_active, is_system, user_count }` (the admin role: every permission and role).
+- `PUT /hierarchy` — `outlet_label` (what its facilities are called).
+- `POST /levels` — `name, depth? (slots it in above the level now there; default the bottom), has_store?, store_supplies_subtree?`
+  → 201 `<Level>`; `PUT /levels/{id}` — `name?, has_store?, store_supplies_subtree?` (turning stores on creates them);
+  `DELETE /levels/{id}` → 204, only an empty level that isn't a default one (else 422).
+- `GET /units` (`parent_id?, org_level_id?, q?, include_inactive?`) → `{ data: [<Unit>] }` by name: the children of
+  `parent_id`, or the top of the caller's area. `<Unit>` = `{ id, name, level: { id, name, depth }, parent_id,
+  state: { id, name } | null, lga: { id, name } | null, is_active, store: { id, name } | null, child_count, facility_count }`
+  (facility_count: outlets on the unit itself).
+- `GET /units/{id}` → `{ data: <Unit>, ancestors: [{ id, name, level }] }` (top first). 403 outside the caller's area.
+- `POST /units` — `name, org_level_id, parent_id? (required below the top level; must be at a higher level), state_id?,
+  lga_id?` → 201 `<Unit>`, with a store when its level has stores. `PUT /units/{id}` — `name?, parent_id?` (moves its
+  whole subtree; not under itself, 422), `state_id?, lga_id?, is_active?` (closing needs no active units below, open
+  outlets or accounts on it — 422).
+- `GET /units/{id}/stock-summary` → the State / Federal rollup shape with `node: { level: 'unit', id, name, level_name,
+  parent, store }`, `children` = the units directly below (`level: 'unit'`, `level_name`), plus `outlets` (facility
+  summaries for the outlets on the unit itself). Outlets anywhere below count; stores don't.
+- `POST /roles` — `name, scope, org_level_id (unit scope), permissions?, manageable_role_ids?` → 201 `<Role>`;
+  `PUT /roles/{id}` — the same, all optional, plus `is_active` (not while active accounts have it, 422). The admin
+  role: only its name. Default roles keep their scope and level.
+
 ## Hierarchy (admin-managed, read-only for everyone else)
 Lists return only what the caller can see — own node and below, never above or sideways. Not paginated.
 - `GET /states` — all for federal/admin, own state for state officers, empty for LGA/SDP users
 - `GET /states/{id}/lgas` — 403 unless the caller can see that state
 - `GET /lgas/{id}/facilities` — 403 unless the caller can see that LGA (SDP staff can't). SDPs only; the LGA's store is not listed.
-- `POST /facilities` (admin) — body `lga_id, name, type (health_center|hospital|pharmacy|warehouse|other),
+- `POST /facilities` (`manage_facilities`; the admin by default) — body `lga_id | org_unit_id` (an outlet may sit on a unit at any level; given only an LGA it goes on that LGA's unit), `name, type (health_center|hospital|pharmacy|warehouse|other),
   address?, latitude?, longitude?, phone?, is_active?` → 201 `<Facility>`. Name unique within the LGA.
   Past a paid tier's `max_facilities` open SDPs → 402 `plan_limit_reached`.
 - `PUT /facilities/{id}` (admin) — any of the same fields except `lga_id` (a facility can't move LGA: 422).
@@ -150,8 +178,13 @@ Lists return only what the caller can see — own node and below, never above or
 - `GET /facilities/{id}` — includes `store_level` (null for SDPs, else `lga|state|national`), `lga {id,name} | null` (null for state and national stores) and `state {id,name} | null` (null only for the national store)
 
 ## Users (account management)
-Admins manage every account; each officer manages the accounts one level below, in their area: federal →
-state officers, state officer → LGA officers in their state, LGA officer → staff of the SDPs in their LGA.
+Each role lists the roles its holders may give and manage (`manageable_role_ids`; the admin every role), in their
+own area. By default: admins every account; federal → state officers, state officer → LGA officers in their
+state, LGA officer → staff of the SDPs in their LGA. An account's role is given either as `role_id` (one of the
+organization's roles) with `org_unit_id` (unit scope, a unit at the role's level in the caller's area) or
+`facility_id` (facility scope, an outlet in it) — 422 on `role_id` / `org_unit_id` / `facility_id` otherwise —
+or, on the default hierarchy, as `role` with its facility / LGA / state as below. `GET /users` also filters by
+`role_id` and `org_unit_id`.
 Nobody manages their own account here (403) — they use `POST /auth/password`.
 
 - `GET /users` (query: `role?, is_active?, q?` (name/email contains)`, facility_id?, lga_id?, state_id?,

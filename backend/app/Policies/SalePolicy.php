@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Models\Facility;
 use App\Models\Sale;
 use App\Models\User;
@@ -9,10 +10,10 @@ use App\Support\HierarchyScope;
 use Illuminate\Auth\Access\Response;
 
 /**
- * Point of sale (docs/ROLES_AND_PERMISSIONS.md): SDPs sell, stores don't.
- * Whoever records on the facility's Stock Card (its staff, or an admin)
- * rings up, voids and sets its prices; anyone whose scope contains the
- * facility can see its sales.
+ * Point of sale (docs/ROLES_AND_PERMISSIONS.md): outlets sell, stores don't.
+ * Whoever keeps the facility's Stock Card (its staff, or an admin) rings up
+ * (sell), voids (void_sales) and sets its prices (set_prices); anyone whose
+ * scope contains the facility can see its sales.
  */
 class SalePolicy
 {
@@ -36,14 +37,18 @@ class SalePolicy
             return Response::deny('This facility is inactive.');
         }
 
-        return HierarchyScope::for($user)->canOperate($facility)
-            ? Response::allow()
-            : Response::deny('You can only sell at your own facility.');
+        $scope = HierarchyScope::for($user);
+
+        return match (true) {
+            ! $scope->canOperate($facility) => Response::deny('You can only sell at your own facility.'),
+            ! $scope->can(Permission::Sell) => Response::deny('Your role can’t sell at the point of sale.'),
+            default => Response::allow(),
+        };
     }
 
     public function void(User $user, Sale $sale): Response
     {
-        return $sale->facility !== null && HierarchyScope::for($user)->canOperate($sale->facility)
+        return $sale->facility !== null && HierarchyScope::for($user)->canDo(Permission::VoidSales, $sale->facility)
             ? Response::allow()
             : Response::deny('You can only void sales at your own facility.');
     }
@@ -55,7 +60,7 @@ class SalePolicy
             return Response::deny('Stores don’t sell, so they have no selling prices.');
         }
 
-        return HierarchyScope::for($user)->canOperate($facility)
+        return HierarchyScope::for($user)->canDo(Permission::SetPrices, $facility)
             ? Response::allow()
             : Response::deny('You can only set prices at your own facility.');
     }

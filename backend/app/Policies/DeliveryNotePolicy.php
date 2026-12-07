@@ -2,18 +2,18 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Models\DeliveryNote;
 use App\Models\Facility;
-use App\Models\StockTransaction;
 use App\Models\User;
 use App\Support\HierarchyScope;
 use Illuminate\Auth\Access\Response;
-use Illuminate\Support\Facades\Gate;
 
 /**
- * docs/ROLES_AND_PERMISSIONS.md: sdp_staff (own facility) and admin submit,
- * confirm and reject delivery notes — the same people who may record stock
- * transactions there. Anyone whose scope contains the facility can view.
+ * docs/ROLES_AND_PERMISSIONS.md: whoever keeps the facility's Stock Card
+ * captures (capture_deliveries), confirms and rejects (confirm_deliveries)
+ * its delivery notes, and dispatches from a store (dispatch). Anyone whose
+ * scope contains the facility can view.
  */
 class DeliveryNotePolicy
 {
@@ -29,22 +29,22 @@ class DeliveryNotePolicy
 
     public function create(User $user, Facility $facility): Response
     {
-        return Gate::forUser($user)->inspect('create', [StockTransaction::class, $facility]);
+        return StockTransactionPolicy::operate($user, $facility, Permission::CaptureDeliveries, 'Your role can’t capture delivery notes.');
     }
 
     /** Issue stock down the chain from a store: whoever may record at that store. */
     public function dispatch(User $user, Facility $from): Response
     {
         if (! $from->isStore()) {
-            return Response::deny('Only LGA, State and National stores dispatch to other facilities; record an issue instead.');
+            return Response::deny('Only stores dispatch to other facilities; record an issue instead.');
         }
 
-        return $this->create($user, $from);
+        return StockTransactionPolicy::operate($user, $from, Permission::Dispatch, 'Your role can’t dispatch stock.');
     }
 
     /** Confirm or reject. */
     public function update(User $user, DeliveryNote $note): Response
     {
-        return $this->create($user, $note->facility);
+        return StockTransactionPolicy::operate($user, $note->facility, Permission::ConfirmDeliveries, 'Your role can’t confirm or reject deliveries.');
     }
 }

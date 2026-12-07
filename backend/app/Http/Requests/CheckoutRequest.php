@@ -2,7 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UserRole;
+use App\Enums\Permission;
+use App\Support\HierarchyScope;
 use App\Models\Payment;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
@@ -13,7 +14,7 @@ class CheckoutRequest extends FormRequest
 {
     public function authorize(): Response
     {
-        return $this->user()->role === UserRole::Admin
+        return HierarchyScope::for($this->user())->can(Permission::ManageBilling)
             ? Response::allow()
             : Response::deny('Only your organization’s admins pay for its plan.');
     }

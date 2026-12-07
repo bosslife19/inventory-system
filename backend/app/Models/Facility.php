@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StoreLevel;
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\DefaultHierarchy;
 use App\Support\Tenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -13,17 +14,20 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * A place that keeps a Stock Card: an SDP (store_level null, always in an
- * LGA), or the one store of an LGA, a state or the nation (store_level set).
- * State stores carry state_id instead of lga_id; the national store neither.
- * Each organization has its own stores, one per LGA, state and the nation.
+ * A place that keeps a Stock Card: an outlet (an SDP by default), or the
+ * store of a unit in the organization's hierarchy (is_store). Each belongs
+ * to a unit (org_unit_id) at any level. On the default hierarchy an SDP is
+ * in an LGA, and there is one store per LGA, state and the nation
+ * (store_level lga / state / national); state stores carry state_id instead
+ * of lga_id, the national store neither. A facility saved with only its LGA
+ * or state is placed on that default unit.
  */
 class Facility extends Model
 {
     use BelongsToOrganization;
 
     protected $fillable = [
-        'organization_id', 'lga_id', 'state_id', 'name', 'type', 'store_level', 'store_key', 'address', 'latitude', 'longitude', 'phone', 'is_active',
+        'organization_id', 'lga_id', 'state_id', 'org_unit_id', 'name', 'type', 'store_level', 'is_store', 'store_key', 'address', 'latitude', 'longitude', 'phone', 'is_active',
     ];
 
     protected function casts(): array
@@ -33,7 +37,39 @@ class Facility extends Model
             'longitude' => 'decimal:7',
             'is_active' => 'boolean',
             'store_level' => StoreLevel::class,
+            'is_store' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // creating / updating rather than saving: BelongsToOrganization fills organization_id on creating, first.
+        $place = function (Facility $facility) {
+            if ($facility->store_level !== null) {
+                $facility->is_store = true;
+            }
+            if ($facility->org_unit_id === null && $facility->organization_id !== null && ($key = $facility->defaultGeoKey())) {
+                $facility->org_unit_id = DefaultHierarchy::unitFor($facility->organization_id, $key);
+            }
+        };
+        static::creating($place);
+        static::updating($place);
+    }
+
+    /** Where the default hierarchy puts it: the national, a state's or an LGA's unit. */
+    private function defaultGeoKey(): ?string
+    {
+        return match (true) {
+            $this->store_level === StoreLevel::National => 'national',
+            $this->store_level === StoreLevel::State => $this->state_id ? "state:{$this->state_id}" : null,
+            $this->lga_id !== null => "lga:{$this->lga_id}",
+            default => null,
+        };
+    }
+
+    public function orgUnit(): BelongsTo
+    {
+        return $this->belongsTo(OrgUnit::class);
     }
 
     public function lga(): BelongsTo
@@ -59,7 +95,7 @@ class Facility extends Model
 
     public function isStore(): bool
     {
-        return $this->store_level !== null;
+        return (bool) $this->is_store;
     }
 
     /** The state this facility sits in; null only for the national store. */
@@ -68,10 +104,10 @@ class Facility extends Model
         return $this->state_id ?? $this->lga?->state_id;
     }
 
-    /** SDPs only — what the rollups count. Stores keep their own Stock Card outside them. */
+    /** Outlets (SDPs) only — what the rollups count. Stores keep their own Stock Card outside them. */
     public function scopeServicePoints(Builder $query): Builder
     {
-        return $query->whereNull('facilities.store_level');
+        return $query->where('facilities.is_store', false);
     }
 
     /**
@@ -81,7 +117,7 @@ class Facility extends Model
     public function scopeWithLedger(Builder $query): Builder
     {
         return $query->where(fn (Builder $q) => $q
-            ->whereNull('facilities.store_level')
+            ->where('facilities.is_store', false)
             ->orWhereExists(fn ($e) => $e->from('stock_transactions')->whereColumn('stock_transactions.facility_id', 'facilities.id')));
     }
 
@@ -113,12 +149,17 @@ class Facility extends Model
         $organizationId ??= Tenant::id() ?? throw new LogicException('Say which organization the store belongs to.');
 
         return self::withoutGlobalScope(self::ORGANIZATION_SCOPE)
-            ->firstOrCreate(['organization_id' => $organizationId, 'store_key' => $key], $attributes);
+            ->firstOrCreate(['organization_id' => $organizationId, 'store_key' => $key], [...$attributes, 'is_store' => true]);
     }
 
-    /** Create any missing stores of an organization in bulk (a new organization, a newly loaded hierarchy). Idempotent. */
+    /**
+     * Create any missing default-hierarchy units and stores of an organization
+     * in bulk (a new organization, a newly loaded hierarchy), and place every
+     * facility and account on its unit. Idempotent.
+     */
     public static function ensureStores(int $organizationId): void
     {
+        DefaultHierarchy::ensureTemplate($organizationId);
         self::nationalStore($organizationId);
         $now = now();
         $stores = fn (StoreLevel $level) => self::withoutGlobalScope(self::ORGANIZATION_SCOPE)
@@ -129,7 +170,7 @@ class Facility extends Model
             ->get(['id', 'name'])
             ->map(fn ($state) => [
                 'organization_id' => $organizationId, 'state_id' => $state->id, 'name' => "{$state->name} State Store", 'type' => 'warehouse',
-                'store_level' => StoreLevel::State->value, 'store_key' => "state:{$state->id}",
+                'store_level' => StoreLevel::State->value, 'is_store' => true, 'store_key' => "state:{$state->id}",
                 'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
             ])->all());
 
@@ -139,8 +180,10 @@ class Facility extends Model
             ->chunk(500)
             ->each(fn ($chunk) => DB::table('facilities')->insertOrIgnore($chunk->map(fn ($lga) => [
                 'organization_id' => $organizationId, 'lga_id' => $lga->id, 'name' => "{$lga->name} LGA Store", 'type' => 'warehouse',
-                'store_level' => StoreLevel::Lga->value, 'store_key' => "lga:{$lga->id}",
+                'store_level' => StoreLevel::Lga->value, 'is_store' => true, 'store_key' => "lga:{$lga->id}",
                 'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
             ])->all()));
+
+        DefaultHierarchy::install($organizationId);
     }
 }

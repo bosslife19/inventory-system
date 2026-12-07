@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Enums\AlertType;
-use App\Enums\StoreLevel;
-use App\Enums\UserRole;
+use App\Enums\RoleScope;
 use App\Models\Alert;
 use App\Models\Facility;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,21 +52,21 @@ class AlertNotifier
     }
 
     /**
-     * Active accounts keeping this facility's Stock Card: its staff for an
-     * SDP, the officers of the node for a store.
+     * Active accounts keeping this facility's Stock Card: the staff of an
+     * outlet (facility-scoped roles there), the officers of a store's unit
+     * (unit-scoped roles on it).
      *
      * @return Builder<User>
      */
     public static function keepersOf(Facility $facility): Builder
     {
         $query = User::query()->where('organization_id', $facility->organization_id)->where('is_active', true);
+        $roles = fn (RoleScope $scope) => Role::withoutGlobalScope(Role::ORGANIZATION_SCOPE)
+            ->where('organization_id', $facility->organization_id)->where('scope', $scope)->select('id');
 
-        return match ($facility->store_level) {
-            null => $query->where('role', UserRole::SdpStaff)->where('facility_id', $facility->id),
-            StoreLevel::Lga => $query->where('role', UserRole::LgaOfficer)->where('lga_id', $facility->lga_id),
-            StoreLevel::State => $query->where('role', UserRole::StateOfficer)->where('state_id', $facility->state_id),
-            StoreLevel::National => $query->where('role', UserRole::FederalOfficer),
-        };
+        return $facility->isStore()
+            ? $query->where('org_unit_id', $facility->org_unit_id)->whereIn('role_id', $roles(RoleScope::Unit))
+            : $query->where('facility_id', $facility->id)->whereIn('role_id', $roles(RoleScope::Facility));
     }
 
     /** @return array{string, string} */

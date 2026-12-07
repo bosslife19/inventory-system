@@ -55,5 +55,6 @@ class AuditEventResource extends JsonResource
         'product' => 'catalog',
         'facility' => 'facilities',
         'alert' => 'alerts',
+        'hierarchy' => 'hierarchy',
     ];
 }

@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Enums\UserRole;
+use App\Enums\Permission;
+use App\Support\HierarchyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CheckoutRequest;
 use App\Http\Resources\PaymentResource;
@@ -72,6 +73,6 @@ class BillingController extends Controller
 
     private function ensureAdmin(Request $request): void
     {
-        abort_unless($request->user()->role === UserRole::Admin, 403, 'Only your organization’s admins see its billing.');
+        abort_unless(HierarchyScope::for($request->user())->can(Permission::ManageBilling), 403, 'Only your organization’s admins see its billing.');
     }
 }

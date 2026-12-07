@@ -505,6 +505,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hierarchy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Levels (top down), roles, what the organization calls its outlets, and the operations a role can be given */
+        get: operations["hierarchy.show"];
+        /** What the organization calls its facilities */
+        put: operations["hierarchy.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a level; `depth` slots it in above the level now at that depth (default: at the bottom) */
+        post: operations["hierarchy.storeLevel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/levels/{orgLevel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["hierarchy.updateLevel"];
+        post?: never;
+        /** Only an empty level that isn't part of the default hierarchy */
+        delete: operations["hierarchy.destroyLevel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Units in the caller's area, by name: the children of parent_id, or with
+         *     no parent_id the top of the caller's area (the top units, or their own)
+         */
+        get: operations["hierarchy.units"];
+        put?: never;
+        /** Add a unit under parent_id (only the top level's units have none). Gets a store when its level has stores */
+        post: operations["hierarchy.storeUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/units/{orgUnit}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One unit, with the units above it (a breadcrumb) */
+        get: operations["hierarchy.showUnit"];
+        /** Rename, move under another parent (its whole subtree moves with it), relink, or close (is_active=false, once nothing active depends on it) */
+        put: operations["hierarchy.updateUnit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hierarchy.storeRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["hierarchy.updateRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/imports/{kind}": {
         parameters: {
             query?: never;
@@ -1126,6 +1249,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/units/{orgUnit}/stock-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Any unit's rollup, for an organization's own hierarchy (the default one
+         *     too): the same shape as the State / Federal ones, with the units
+         *     directly below as children, plus the outlets on the unit itself.
+         *     Outlets anywhere below count; stores never do
+         */
+        get: operations["rollupSummary.unit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/states/{state}/stock-summary": {
         parameters: {
             query?: never;
@@ -1651,9 +1796,11 @@ export interface components {
         /** AreaStockSummaryResource */
         AreaStockSummaryResource: {
             /** @enum {string} */
-            level: "lga" | "state";
+            level: "lga" | "state" | "unit";
             id: number;
             name: string;
+            /** @description Units only: the name of their level ("Region", "Branch"). */
+            level_name: string | null;
             /** @description States only. */
             geopolitical_zone: string | null;
             facility_count: number;
@@ -1811,6 +1958,14 @@ export interface components {
             phone: string | null;
             is_active: boolean;
             store_level: components["schemas"]["StoreLevel"] | null;
+            /** @description A unit's store, rather than an outlet. */
+            is_store: boolean;
+            /** @description The hierarchy unit it belongs to. */
+            org_unit: {
+                id: number;
+                name: string;
+                level: string;
+            } | null;
             /** @description Null for state and national stores. */
             lga: {
                 id: number;
@@ -1979,6 +2134,53 @@ export interface components {
             pushed_at: string | null;
             /** Format: date-time */
             read_at: string | null;
+        };
+        /** OrgLevelResource */
+        OrgLevelResource: {
+            id: number;
+            name: string;
+            /** @description 0 = the top. */
+            depth: number;
+            /**
+             * @description Set on the default hierarchy's levels (tied to Nigeria's states and LGAs).
+             * @enum {string|null}
+             */
+            key: "national" | "state" | "lga" | null;
+            /** @description Each unit at this level gets a store. */
+            has_store: boolean;
+            /** @description Its stores dispatch to outlets anywhere below, not only those on the unit itself. */
+            store_supplies_subtree: boolean;
+            unit_count: number;
+        };
+        /** OrgUnitResource */
+        OrgUnitResource: {
+            id: number;
+            name: string;
+            level: {
+                id: number;
+                name: string;
+                depth: number;
+            };
+            parent_id: number | null;
+            /** @description The real state it's tied to, if any. */
+            state: {
+                id: number;
+                name: string;
+            } | null;
+            /** @description The real LGA it's tied to, if any. */
+            lga: {
+                id: number;
+                name: string;
+            } | null;
+            is_active: boolean;
+            /** @description Its store, when its level has stores. */
+            store: {
+                id: number;
+                name: string;
+            } | null;
+            child_count: number;
+            /** @description Outlets (not stores) on this unit itself. */
+            facility_count: number;
         };
         /** OrganizationResource */
         OrganizationResource: {
@@ -2273,6 +2475,34 @@ export interface components {
             /** @description Max stock minus usable stock, never negative. */
             suggested_quantity: number;
         };
+        /** RoleResource */
+        RoleResource: {
+            id: number;
+            name: string;
+            /**
+             * @description Set on the default hierarchy's roles.
+             * @enum {string|null}
+             */
+            key: "admin" | "federal_officer" | "state_officer" | "lga_officer" | "sdp_staff" | null;
+            scope: components["schemas"]["RoleScope"];
+            /** @description Unit-scoped roles: the level their units are at. */
+            org_level_id: number | null;
+            /** @description The operations it may perform (every one for the admin role). */
+            permissions: string[];
+            /** @description The roles its holders may give and manage, in their area (every one for the admin role). */
+            manageable_role_ids: number[];
+            is_active: boolean;
+            /** @description A default-hierarchy role: its scope and level stay (the admin role's permissions too). */
+            is_system: boolean;
+            /** @description Active accounts with it. */
+            user_count: number;
+        };
+        /**
+         * RoleScope
+         * @description Where a role's holder works: the whole organization, one unit and everything below it, or one facility.
+         * @enum {string}
+         */
+        RoleScope: "organization" | "unit" | "facility";
         /** SaleCollection */
         SaleCollection: components["schemas"]["SaleResource"][];
         /** SaleResource */
@@ -2347,8 +2577,10 @@ export interface components {
          *     rollups belong there, so moving one means a new facility.
          */
         SaveFacilityRequest: {
-            /** @description Create only: the LGA it sits in. */
-            lga_id: number;
+            /** @description Create only: the LGA it sits in (default hierarchy); or give org_unit_id. */
+            lga_id?: number | null;
+            /** @description The unit it belongs to, at any level; defaults to its LGA's unit. Can be changed later (moving it within the hierarchy). */
+            org_unit_id?: number | null;
             name: string;
             /** @enum {string} */
             type: "health_center" | "hospital" | "pharmacy" | "warehouse" | "other";
@@ -2628,14 +2860,20 @@ export interface components {
         };
         /**
          * StoreUserRequest
-         * @description POST /users — a new account on a temporary password.
+         * @description POST /users. The role is given either as one of the organization's roles
+         *     (role_id, with org_unit_id or facility_id as its scope needs), or — on
+         *     the default hierarchy — as a role key with its facility / LGA / state.
          */
         StoreUserRequest: {
             name: string;
             /** Format: email */
             email: string;
-            role: components["schemas"]["UserRole"];
-            /** @description Required for sdp_staff: the facility (SDP) they work at. */
+            role?: components["schemas"]["UserRole"] | null;
+            /** @description One of the organization's roles (GET /hierarchy); or give role instead. */
+            role_id?: number | null;
+            /** @description Unit-scoped roles (role_id): the unit they work in, at the role's level. */
+            org_unit_id?: number | null;
+            /** @description Facility staff: the facility (outlet) they work at. */
             facility_id?: number | null;
             /** @description Required for lga_officer. */
             lga_id?: number | null;
@@ -2699,13 +2937,18 @@ export interface components {
         UnitOfMeasure: "piece" | "tablet" | "capsule" | "sachet" | "ampoule" | "vial" | "bottle" | "tube" | "pair" | "roll" | "pack" | "box" | "carton" | "bag" | "kit";
         /**
          * UpdateUserRequest
-         * @description PUT /users/{user} — any subset of the fields; role and node are checked together.
+         * @description PUT /users/{user} — any subset of the fields; role and place are checked
+         *     together. An account on one of the organization's own roles (or one given
+         *     role_id) is checked by role_id with org_unit_id / facility_id; a
+         *     default-hierarchy one by role key with its facility / LGA / state.
          */
         UpdateUserRequest: {
             name?: string;
             /** Format: email */
             email?: string;
             role?: components["schemas"]["UserRole"];
+            role_id?: number;
+            org_unit_id?: number | null;
             facility_id?: number | null;
             lga_id?: number | null;
             state_id?: number | null;
@@ -2719,14 +2962,48 @@ export interface components {
             id: number;
             name: string;
             email: string;
+            /**
+             * @description A default-hierarchy role key, or officer / staff for one of the organization's own roles (see role_id).
+             *     | |
+             *     |---|
+             *     | `sdp_staff` <br/>  |
+             *     | `lga_officer` <br/>  |
+             *     | `state_officer` <br/>  |
+             *     | `federal_officer` <br/>  |
+             *     | `admin` <br/>  |
+             *     | `owner` <br/> Runs the platform: manages organizations and their plans. Belongs to no organization and sees none of their data. |
+             *     | `officer` <br/> Holds one of an organization's own roles, scoped to a unit or the whole organization (users.role_id says which). |
+             *     | `staff` <br/> Holds one of an organization's own roles, scoped to one facility (users.role_id says which). |
+             */
             role: components["schemas"]["UserRole"];
+            /** @description The organization's role; null for the platform owner. */
+            role_id: number | null;
+            /** @description Its name, e.g. "LGA officer", "Regional manager". */
+            role_name: string | null;
+            /**
+             * @description Where the role works: the whole organization, a unit and everything below it, or one facility.
+             * @enum {string|null}
+             */
+            scope: "organization" | "unit" | "facility" | null;
+            /** @description The operations the role may perform (docs/ROLES_AND_PERMISSIONS.md); empty for the owner. */
+            permissions: string[];
+            /** @description The unit a unit-scoped role works in, with its level and the names above it. */
+            org_unit: {
+                id: number;
+                name: string;
+                level: {
+                    id: number;
+                    name: string;
+                };
+                path: string[];
+            } | null;
             facility_id: number | null;
             lga_id: number | null;
             state_id: number | null;
             /** @description The hierarchy node this account is anchored at; drives which dashboard the client opens. */
             node: {
                 /** @enum {string} */
-                level: "facility" | "lga" | "state" | "national";
+                level: "facility" | "lga" | "state" | "national" | "unit";
                 id: number | null;
                 name: string;
                 path: string[];
@@ -2757,9 +3034,11 @@ export interface components {
          *     | `federal_officer` <br/>  |
          *     | `admin` <br/>  |
          *     | `owner` <br/> Runs the platform: manages organizations and their plans. Belongs to no organization and sees none of their data. |
+         *     | `officer` <br/> Holds one of an organization's own roles, scoped to a unit or the whole organization (users.role_id says which). |
+         *     | `staff` <br/> Holds one of an organization's own roles, scoped to one facility (users.role_id says which). |
          * @enum {string}
          */
-        UserRole: "sdp_staff" | "lga_officer" | "state_officer" | "federal_officer" | "admin" | "owner";
+        UserRole: "sdp_staff" | "lga_officer" | "state_officer" | "federal_officer" | "admin" | "owner" | "officer" | "staff";
     };
     responses: {
         /** @description Validation error */
@@ -2923,7 +3202,7 @@ export interface operations {
     "auditEvent.index": {
         parameters: {
             query?: {
-                category?: "stock" | "deliveries" | "accounts" | "catalog" | "facilities" | "alerts" | null;
+                category?: "stock" | "deliveries" | "accounts" | "catalog" | "facilities" | "alerts" | "hierarchy" | null;
                 /** @description An exact action, e.g. user.deactivated. */
                 action?: string | null;
                 actor_id?: number | null;
@@ -2967,6 +3246,21 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example Your role can’t view the activity log.
+                         */
+                        message: string;
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -3767,6 +4061,369 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "hierarchy.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description What its facilities are called ("SDP", "Branch", "Pharmacy"). */
+                            outlet_label: string;
+                            levels: components["schemas"]["OrgLevelResource"][];
+                            /** @description The default roles first, then the organization's own, oldest first. */
+                            roles: components["schemas"]["RoleResource"][];
+                            permissions: {
+                                value: string;
+                                label: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "hierarchy.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    outlet_label: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description What its facilities are called ("SDP", "Branch", "Pharmacy"). */
+                            outlet_label: string;
+                            levels: components["schemas"]["OrgLevelResource"][];
+                            /** @description The default roles first, then the organization's own, oldest first. */
+                            roles: components["schemas"]["RoleResource"][];
+                            permissions: {
+                                value: string;
+                                label: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "hierarchy.storeLevel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    depth?: number | null;
+                    has_store?: boolean;
+                    store_supplies_subtree?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description `OrgLevelResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OrgLevelResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "hierarchy.updateLevel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The org level ID */
+                orgLevel: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    has_store?: boolean;
+                    store_supplies_subtree?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description `OrgLevelResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OrgLevelResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "hierarchy.destroyLevel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The org level ID */
+                orgLevel: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "hierarchy.units": {
+        parameters: {
+            query?: {
+                parent_id?: number | null;
+                org_level_id?: number | null;
+                /** @description Name contains (searches the whole area, ignoring parent_id). */
+                q?: string | null;
+                include_inactive?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `OrgUnitResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OrgUnitResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "hierarchy.storeUnit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    org_level_id: number;
+                    parent_id?: number | null;
+                    /** @description Optional link to a real state. */
+                    state_id?: number | null;
+                    /** @description Optional link to a real LGA. */
+                    lga_id?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description `OrgUnitResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OrgUnitResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "hierarchy.showUnit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The org unit ID */
+                orgUnit: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OrgUnitResource"];
+                        ancestors: {
+                            id: number;
+                            name: string;
+                            level: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example That unit is outside your area.
+                         */
+                        message: string;
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "hierarchy.updateUnit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The org unit ID */
+                orgUnit: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    parent_id?: number | null;
+                    state_id?: number | null;
+                    lga_id?: number | null;
+                    is_active?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description `OrgUnitResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OrgUnitResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "hierarchy.storeRole": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `RoleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "hierarchy.updateRole": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The role ID */
+                role: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `RoleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
         };
     };
     "import.columns": {
@@ -5214,6 +5871,89 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "rollupSummary.unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The org unit ID */
+                orgUnit: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            node: {
+                                /** @constant */
+                                level: "unit";
+                                id: number;
+                                name: string;
+                                /** @description Its level's name ("Region", "LGA"). */
+                                level_name: string;
+                                parent: {
+                                    /** @constant */
+                                    level: "unit";
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                /** @description The unit's own store (its Stock Card is not part of this rollup). */
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                            };
+                            child_count: number;
+                            facility_count: number;
+                            /** @description Number of facilities with at least one product carrying each flag. */
+                            facility_counts: {
+                                stock_out: number;
+                                expired: number;
+                                low_stock: number;
+                                expiring_soon: number;
+                            };
+                            /** @description Facilities by their most serious issue, each counted once. */
+                            facility_status: {
+                                stock_out: number;
+                                low_stock: number;
+                                reorder: number;
+                                ok: number;
+                                no_data: number;
+                            };
+                            products: components["schemas"]["ProductRollupResource"][];
+                            /** @description Child units, worst first. */
+                            children: components["schemas"]["AreaStockSummaryResource"][];
+                            /** @description Outlets on this unit itself (not below it), worst first. */
+                            outlets: components["schemas"]["FacilityStockSummaryResource"][];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example That unit is outside your area.
+                         */
+                        message: string;
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
     "rollupSummary.state": {
         parameters: {
             query?: never;
@@ -6271,6 +7011,10 @@ export interface operations {
         parameters: {
             query?: {
                 role?: components["schemas"]["UserRole"] | null;
+                /** @description One of the organization's roles. */
+                role_id?: number | null;
+                /** @description Accounts working in this unit (not below it). */
+                org_unit_id?: number | null;
                 is_active?: boolean | null;
                 /** @description Name or email contains. */
                 q?: string | null;

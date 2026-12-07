@@ -2,10 +2,12 @@
 
 namespace App\Imports;
 
+use App\Enums\Permission;
 use App\Http\Requests\SaveProductRequest;
 use App\Models\Facility;
 use App\Models\User;
 use App\Services\CatalogService;
+use App\Support\HierarchyScope;
 use Illuminate\Auth\Access\Response;
 
 /** New catalog products, as POST /products. Anyone signed in may add products. */
@@ -31,7 +33,7 @@ class ProductImporter extends Importer
 
     public function authorize(User $user, ?Facility $facility): Response
     {
-        return Response::allow();
+        return HierarchyScope::for($user)->can(Permission::AddProducts) ? Response::allow() : Response::deny('Your role can’t add products.');
     }
 
     public function import(array $row, User $user, ?Facility $facility): array

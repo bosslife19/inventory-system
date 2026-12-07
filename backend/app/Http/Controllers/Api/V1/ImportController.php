@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ImportCsvRequest;
 use App\Http\Resources\ImportResultResource;
@@ -9,6 +10,7 @@ use App\Imports\ImportColumn;
 use App\Imports\Importer;
 use App\Models\Facility;
 use App\Services\BulkImportService;
+use App\Support\HierarchyScope;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -64,6 +66,7 @@ class ImportController extends Controller
     {
         $importer = $this->imports->importer($kind);
         $user = $request->user();
+        abort_unless(HierarchyScope::for($user)->can(Permission::ImportData), 403, 'Your role can’t import CSV files.');
         $importer->authorize($user, $facility)->authorize();
 
         $dryRun = $request->boolean('dry_run');

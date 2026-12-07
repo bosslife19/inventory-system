@@ -25,12 +25,13 @@ class RollupService
 {
     /**
      * @param  Builder<Facility>  $facilities  facilities in the node, already scoped to the caller
-     * @param  Collection<int, Model>  $children  child nodes (LGAs or States), in the caller's scope
-     * @param  'lga_id'|'state_id'  $childKey  which column groups facilities under $children
+     * @param  Collection<int, Model>  $children  child nodes (LGAs, States or units), in the caller's scope
+     * @param  'lga_id'|'state_id'|\Closure(object): ?int  $childKey  which column groups facilities under $children, or a function from a facility row (facility_id, lga_id, state_id, org_unit_id) to its child's id
      * @return array{facility_count: int, facility_counts: array<string, int>, facility_status: FacilityStatusCounts, products: list<ProductRollup>, children: list<AreaStockSummary>}
      */
-    public function summarize(Builder $facilities, Collection $children, string $childKey): array
+    public function summarize(Builder $facilities, Collection $children, string|\Closure $childKey): array
     {
+        $childOf = is_string($childKey) ? fn (object $row) => $row->{$childKey} : $childKey;
         $rows = $this->facilityRows($facilities);
 
         $counts = $this->zeroCounts();
@@ -40,8 +41,8 @@ class RollupService
             $status->add(self::facilityStatus($row));
         }
 
-        $byChild = $rows->groupBy($childKey);
-        $stockOuts = $this->stockOutProducts($facilities, $childKey);
+        $byChild = $rows->groupBy(fn (object $row) => $childOf($row) ?? 0);
+        $stockOuts = $this->stockOutProducts($facilities, $childOf);
 
         $childRows = $children->map(function (Model $child) use ($byChild, $stockOuts) {
             $facilities = $byChild[$child->id] ?? collect();
@@ -97,11 +98,11 @@ class RollupService
     private function facilityRows(Builder $facilities): Collection
     {
         return (clone $facilities)
-            ->join('lgas', 'lgas.id', '=', 'facilities.lga_id')
+            ->leftJoin('lgas', 'lgas.id', '=', 'facilities.lga_id')
             ->leftJoin('facility_product_status as s', 's.facility_id', '=', 'facilities.id')
-            ->groupBy('facilities.id', 'facilities.lga_id', 'lgas.state_id')
+            ->groupBy('facilities.id', 'facilities.lga_id', 'lgas.state_id', 'facilities.org_unit_id')
             ->selectRaw(<<<'SQL'
-                facilities.id as facility_id, facilities.lga_id, lgas.state_id,
+                facilities.id as facility_id, facilities.lga_id, lgas.state_id, facilities.org_unit_id,
                 count(s.id) as product_count,
                 coalesce(max(case when s.flag_stock_out then 1 else 0 end), 0) as stock_out,
                 coalesce(max(case when s.flag_expired then 1 else 0 end), 0) as expired,
@@ -172,21 +173,31 @@ class RollupService
      * The products stocked out at the most facilities, top 3 per child node.
      *
      * @param  Builder<Facility>  $facilities
+     * @param  \Closure(object): ?int  $childOf
      * @return array<int, list<array{product: array{id: int, name: string, sku: string}, facility_count: int}>>
      */
-    private function stockOutProducts(Builder $facilities, string $childKey): array
+    private function stockOutProducts(Builder $facilities, \Closure $childOf): array
     {
         $rows = DB::table('facility_product_status as s')
             ->join('facilities', 'facilities.id', '=', 's.facility_id')
-            ->join('lgas', 'lgas.id', '=', 'facilities.lga_id')
+            ->leftJoin('lgas', 'lgas.id', '=', 'facilities.lga_id')
             ->join('products', 'products.id', '=', 's.product_id')
             ->whereIn('s.facility_id', (clone $facilities)->select('facilities.id'))
             ->where('s.flag_stock_out', true)
-            ->groupBy($childKey === 'lga_id' ? 'facilities.lga_id' : 'lgas.state_id', 'products.id', 'products.name', 'products.sku')
-            ->selectRaw(($childKey === 'lga_id' ? 'facilities.lga_id' : 'lgas.state_id').' as child_id, products.id, products.name, products.sku, count(*) as facility_count')
-            ->get();
+            ->get(['facilities.id as facility_id', 'facilities.lga_id', 'lgas.state_id', 'facilities.org_unit_id', 'products.id', 'products.name', 'products.sku']);
 
-        return $rows
+        // One row per facility + product: count the facilities per child and product.
+        $counted = [];
+        foreach ($rows as $row) {
+            $child = $childOf($row);
+            if ($child === null) {
+                continue;
+            }
+            $entry = $counted["{$child}:{$row->id}"] ??= (object) ['child_id' => $child, 'id' => $row->id, 'name' => $row->name, 'sku' => $row->sku, 'facility_count' => 0];
+            $entry->facility_count++;
+        }
+
+        return collect($counted)
             ->groupBy('child_id')
             ->map(fn (Collection $items) => $items
                 ->sortBy([['facility_count', 'desc'], ['name', 'asc']])

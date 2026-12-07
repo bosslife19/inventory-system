@@ -7,6 +7,7 @@ use App\Enums\TransactionType;
 use App\Enums\UserRole;
 use App\Models\Facility;
 use App\Models\Organization;
+use App\Support\DefaultHierarchy;
 use App\Models\Product;
 use App\Models\StockBalance;
 use App\Models\User;
@@ -132,6 +133,9 @@ class DemoDataSeeder extends Seeder
         }));
 
         $this->seedPlatform();
+
+        // Rows inserted directly above get their roles and hierarchy units.
+        Organization::query()->pluck('id')->each(fn (int $org) => DefaultHierarchy::install($org));
 
         $this->command?->info(sprintf(
             'Demo data: %d facilities, %d products, %d batches, %d users, %d transactions, %d balances.',

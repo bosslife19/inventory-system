@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Reports\ExpiryReport;
 use App\Reports\ReorderReport;
@@ -42,6 +43,7 @@ class ReportController extends Controller
      */
     public function show(Request $request, string $report, HierarchyScope $hierarchy): JsonResponse|StreamedResponse
     {
+        abort_unless($hierarchy->can(Permission::ViewReports), 403, 'Your role can’t view reports.');
         /** @var Report $definition */
         $definition = app(self::REPORTS[$report] ?? abort(404));
 

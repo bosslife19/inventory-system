@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AuditEventCollection;
 use App\Http\Resources\AuditEventResource;
@@ -20,6 +21,7 @@ class AuditEventController extends Controller
 {
     public function index(Request $request, HierarchyScope $scope): AuditEventCollection
     {
+        abort_unless($scope->can(Permission::ViewAuditLog), 403, 'Your role can’t view the activity log.');
         $filters = $request->validate([
             'category' => ['nullable', Rule::in(array_unique(array_values(AuditEventResource::CATEGORIES)))],
             /** An exact action, e.g. user.deactivated. */

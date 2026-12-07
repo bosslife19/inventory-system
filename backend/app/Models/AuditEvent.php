@@ -15,7 +15,7 @@ class AuditEvent extends Model
 
     protected $fillable = [
         'organization_id', 'occurred_at', 'actor_id', 'action', 'subject_type', 'subject_id',
-        'facility_id', 'lga_id', 'state_id', 'summary', 'changes', 'ip',
+        'facility_id', 'lga_id', 'state_id', 'org_unit_id', 'summary', 'changes', 'ip',
     ];
 
     protected function casts(): array

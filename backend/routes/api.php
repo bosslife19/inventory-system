@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\DeliveryNoteController;
 use App\Http\Controllers\Api\V1\DeviceTokenController;
 use App\Http\Controllers\Api\V1\DispatchController;
 use App\Http\Controllers\Api\V1\FacilityController;
+use App\Http\Controllers\Api\V1\HierarchyController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\LgaController;
 use App\Http\Controllers\Api\V1\LgaStockSummaryController;
@@ -107,6 +108,20 @@ Route::prefix('v1')->group(function () {
         Route::get('billing/payments', [BillingController::class, 'payments']);
         Route::post('billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1,billing-checkout');
         Route::post('billing/payments/{reference}/verify', [BillingController::class, 'verify'])->middleware('throttle:30,1,billing-verify');
+
+        // The organization's own hierarchy: levels, units, roles (changes: manage_hierarchy).
+        Route::get('hierarchy', [HierarchyController::class, 'show']);
+        Route::put('hierarchy', [HierarchyController::class, 'update']);
+        Route::post('levels', [HierarchyController::class, 'storeLevel']);
+        Route::put('levels/{orgLevel}', [HierarchyController::class, 'updateLevel']);
+        Route::delete('levels/{orgLevel}', [HierarchyController::class, 'destroyLevel']);
+        Route::get('units', [HierarchyController::class, 'units']);
+        Route::post('units', [HierarchyController::class, 'storeUnit']);
+        Route::get('units/{orgUnit}', [HierarchyController::class, 'showUnit']);
+        Route::put('units/{orgUnit}', [HierarchyController::class, 'updateUnit']);
+        Route::get('units/{orgUnit}/stock-summary', [RollupSummaryController::class, 'unit']);
+        Route::post('roles', [HierarchyController::class, 'storeRole']);
+        Route::put('roles/{role}', [HierarchyController::class, 'updateRole']);
 
         Route::get('states', [StateController::class, 'index']);
         Route::get('states/{state}/lgas', [LgaController::class, 'index']);

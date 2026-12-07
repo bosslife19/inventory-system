@@ -33,7 +33,8 @@ class CatalogService
     {
         return DB::transaction(function () use ($data) {
             $facility = Facility::create([...$data, 'is_active' => $data['is_active'] ?? true]);
-            AuditLog::record('facility.created', "Facility {$facility->name} added to {$facility->lga->name} LGA", $facility, $facility,
+            $where = $facility->lga ? "{$facility->lga->name} LGA" : ($facility->orgUnit?->label() ?? 'the organization');
+            AuditLog::record('facility.created', "Facility {$facility->name} added to {$where}", $facility, $facility,
                 AuditLog::snapshot($facility, ['name', 'type', 'address', 'phone', 'latitude', 'longitude']));
 
             return $facility;

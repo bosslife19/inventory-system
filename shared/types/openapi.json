@@ -287,6 +287,7 @@
                                 "catalog",
                                 "facilities",
                                 "alerts",
+                                "hierarchy",
                                 null
                             ]
                         }
@@ -455,6 +456,28 @@
                                     "required": [
                                         "data",
                                         "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "Your role can\u2019t view the activity log."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -2006,6 +2029,750 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/hierarchy": {
+            "get": {
+                "operationId": "hierarchy.show",
+                "summary": "Levels (top down), roles, what the organization calls its outlets, and the operations a role can be given",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "outlet_label": {
+                                                    "type": "string",
+                                                    "description": "What its facilities are called (\"SDP\", \"Branch\", \"Pharmacy\")."
+                                                },
+                                                "levels": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/OrgLevelResource"
+                                                    }
+                                                },
+                                                "roles": {
+                                                    "type": "array",
+                                                    "description": "The default roles first, then the organization's own, oldest first.",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/RoleResource"
+                                                    }
+                                                },
+                                                "permissions": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "value": {
+                                                                "type": "string"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "value",
+                                                            "label"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "outlet_label",
+                                                "levels",
+                                                "roles",
+                                                "permissions"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "hierarchy.update",
+                "summary": "What the organization calls its facilities",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "outlet_label": {
+                                        "type": "string",
+                                        "maxLength": 50
+                                    }
+                                },
+                                "required": [
+                                    "outlet_label"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "outlet_label": {
+                                                    "type": "string",
+                                                    "description": "What its facilities are called (\"SDP\", \"Branch\", \"Pharmacy\")."
+                                                },
+                                                "levels": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/OrgLevelResource"
+                                                    }
+                                                },
+                                                "roles": {
+                                                    "type": "array",
+                                                    "description": "The default roles first, then the organization's own, oldest first.",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/RoleResource"
+                                                    }
+                                                },
+                                                "permissions": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "value": {
+                                                                "type": "string"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "value",
+                                                            "label"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "outlet_label",
+                                                "levels",
+                                                "roles",
+                                                "permissions"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/levels": {
+            "post": {
+                "operationId": "hierarchy.storeLevel",
+                "summary": "Add a level; `depth` slots it in above the level now at that depth (default: at the bottom)",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                    },
+                                    "depth": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 20
+                                    },
+                                    "has_store": {
+                                        "type": "boolean"
+                                    },
+                                    "store_supplies_subtree": {
+                                        "type": "boolean"
+                                    }
+                                },
+                                "required": [
+                                    "name"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrgLevelResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrgLevelResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/levels/{orgLevel}": {
+            "put": {
+                "operationId": "hierarchy.updateLevel",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "parameters": [
+                    {
+                        "name": "orgLevel",
+                        "in": "path",
+                        "required": true,
+                        "description": "The org level ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                    },
+                                    "has_store": {
+                                        "type": "boolean"
+                                    },
+                                    "store_supplies_subtree": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrgLevelResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrgLevelResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "hierarchy.destroyLevel",
+                "summary": "Only an empty level that isn't part of the default hierarchy",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "parameters": [
+                    {
+                        "name": "orgLevel",
+                        "in": "path",
+                        "required": true,
+                        "description": "The org level ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/units": {
+            "get": {
+                "operationId": "hierarchy.units",
+                "summary": "Units in the caller's area, by name: the children of parent_id, or with\nno parent_id the top of the caller's area (the top units, or their own)",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "parameters": [
+                    {
+                        "name": "parent_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "org_level_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Name contains (searches the whole area, ignoring parent_id).",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `OrgUnitResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/OrgUnitResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "hierarchy.storeUnit",
+                "summary": "Add a unit under parent_id (only the top level's units have none). Gets a store when its level has stores",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "org_level_id": {
+                                        "type": "integer"
+                                    },
+                                    "parent_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ]
+                                    },
+                                    "state_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "Optional link to a real state."
+                                    },
+                                    "lga_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "Optional link to a real LGA."
+                                    }
+                                },
+                                "required": [
+                                    "name",
+                                    "org_level_id"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrgUnitResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrgUnitResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/units/{orgUnit}": {
+            "get": {
+                "operationId": "hierarchy.showUnit",
+                "summary": "One unit, with the units above it (a breadcrumb)",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "parameters": [
+                    {
+                        "name": "orgUnit",
+                        "in": "path",
+                        "required": true,
+                        "description": "The org unit ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrgUnitResource"
+                                        },
+                                        "ancestors": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "level": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "name",
+                                                    "level"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "ancestors"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "That unit is outside your area."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "hierarchy.updateUnit",
+                "summary": "Rename, move under another parent (its whole subtree moves with it), relink, or close (is_active=false, once nothing active depends on it)",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "parameters": [
+                    {
+                        "name": "orgUnit",
+                        "in": "path",
+                        "required": true,
+                        "description": "The org unit ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "parent_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ]
+                                    },
+                                    "state_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ]
+                                    },
+                                    "lga_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ]
+                                    },
+                                    "is_active": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrgUnitResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrgUnitResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/roles": {
+            "post": {
+                "operationId": "hierarchy.storeRole",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`RoleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RoleResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/roles/{role}": {
+            "put": {
+                "operationId": "hierarchy.updateRole",
+                "tags": [
+                    "Hierarchy"
+                ],
+                "parameters": [
+                    {
+                        "name": "role",
+                        "in": "path",
+                        "required": true,
+                        "description": "The role ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`RoleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RoleResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -5002,14 +5769,242 @@
                             }
                         }
                     },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/units/{orgUnit}/stock-summary": {
+            "get": {
+                "operationId": "rollupSummary.unit",
+                "summary": "Any unit's rollup, for an organization's own hierarchy (the default one\ntoo): the same shape as the State / Federal ones, with the units\ndirectly below as children, plus the outlets on the unit itself.\nOutlets anywhere below count; stores never do",
+                "tags": [
+                    "RollupSummary"
+                ],
+                "parameters": [
+                    {
+                        "name": "orgUnit",
+                        "in": "path",
+                        "required": true,
+                        "description": "The org unit ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "node": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "level": {
+                                                            "type": "string",
+                                                            "const": "unit"
+                                                        },
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "level_name": {
+                                                            "type": "string",
+                                                            "description": "Its level's name (\"Region\", \"LGA\")."
+                                                        },
+                                                        "parent": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "level": {
+                                                                    "type": "string",
+                                                                    "const": "unit"
+                                                                },
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "level",
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "store": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "description": "The unit's own store (its Stock Card is not part of this rollup).",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "level",
+                                                        "id",
+                                                        "name",
+                                                        "level_name",
+                                                        "parent",
+                                                        "store"
+                                                    ]
+                                                },
+                                                "child_count": {
+                                                    "type": "integer"
+                                                },
+                                                "facility_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "facility_counts": {
+                                                    "type": "object",
+                                                    "description": "Number of facilities with at least one product carrying each flag.",
+                                                    "properties": {
+                                                        "stock_out": {
+                                                            "type": "integer"
+                                                        },
+                                                        "expired": {
+                                                            "type": "integer"
+                                                        },
+                                                        "low_stock": {
+                                                            "type": "integer"
+                                                        },
+                                                        "expiring_soon": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "stock_out",
+                                                        "expired",
+                                                        "low_stock",
+                                                        "expiring_soon"
+                                                    ]
+                                                },
+                                                "facility_status": {
+                                                    "type": "object",
+                                                    "description": "Facilities by their most serious issue, each counted once.",
+                                                    "properties": {
+                                                        "stock_out": {
+                                                            "type": "integer"
+                                                        },
+                                                        "low_stock": {
+                                                            "type": "integer"
+                                                        },
+                                                        "reorder": {
+                                                            "type": "integer"
+                                                        },
+                                                        "ok": {
+                                                            "type": "integer"
+                                                        },
+                                                        "no_data": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "stock_out",
+                                                        "low_stock",
+                                                        "reorder",
+                                                        "ok",
+                                                        "no_data"
+                                                    ]
+                                                },
+                                                "products": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ProductRollupResource"
+                                                    }
+                                                },
+                                                "children": {
+                                                    "type": "array",
+                                                    "description": "Child units, worst first.",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/AreaStockSummaryResource"
+                                                    }
+                                                },
+                                                "outlets": {
+                                                    "type": "array",
+                                                    "description": "Outlets on this unit itself (not below it), worst first.",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/FacilityStockSummaryResource"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "node",
+                                                "child_count",
+                                                "facility_count",
+                                                "facility_counts",
+                                                "facility_status",
+                                                "products",
+                                                "children",
+                                                "outlets"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "That unit is outside your area."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -7588,6 +8583,28 @@
                         }
                     },
                     {
+                        "name": "role_id",
+                        "in": "query",
+                        "description": "One of the organization's roles.",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "org_unit_id",
+                        "in": "query",
+                        "description": "Accounts working in this unit (not below it).",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
                         "name": "is_active",
                         "in": "query",
                         "schema": {
@@ -8082,7 +9099,8 @@
                         "type": "string",
                         "enum": [
                             "lga",
-                            "state"
+                            "state",
+                            "unit"
                         ]
                     },
                     "id": {
@@ -8090,6 +9108,13 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "level_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Units only: the name of their level (\"Region\", \"Branch\")."
                     },
                     "geopolitical_zone": {
                         "type": [
@@ -8179,6 +9204,7 @@
                     "level",
                     "id",
                     "name",
+                    "level_name",
                     "geopolitical_zone",
                     "facility_count",
                     "reporting_facility_count",
@@ -8688,12 +9714,39 @@
                     "store_level": {
                         "anyOf": [
                             {
-                                "description": "Null for SDPs; otherwise which node's store this is.",
+                                "description": "Null for SDPs; otherwise which default-hierarchy node's store this is (null too for an organization's own levels \u2014 see is_store).",
                                 "$ref": "#/components/schemas/StoreLevel"
                             },
                             {
                                 "type": "null"
                             }
+                        ]
+                    },
+                    "is_store": {
+                        "type": "boolean",
+                        "description": "A unit's store, rather than an outlet."
+                    },
+                    "org_unit": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "The hierarchy unit it belongs to.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "level": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "level"
                         ]
                     },
                     "lga": {
@@ -8745,6 +9798,8 @@
                     "phone",
                     "is_active",
                     "store_level",
+                    "is_store",
+                    "org_unit",
                     "lga",
                     "state"
                 ],
@@ -9232,6 +10287,171 @@
                     "read_at"
                 ],
                 "title": "NotificationResource"
+            },
+            "OrgLevelResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "depth": {
+                        "type": "integer",
+                        "description": "0 = the top."
+                    },
+                    "key": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Set on the default hierarchy's levels (tied to Nigeria's states and LGAs).",
+                        "enum": [
+                            "national",
+                            "state",
+                            "lga",
+                            null
+                        ]
+                    },
+                    "has_store": {
+                        "type": "boolean",
+                        "description": "Each unit at this level gets a store."
+                    },
+                    "store_supplies_subtree": {
+                        "type": "boolean",
+                        "description": "Its stores dispatch to outlets anywhere below, not only those on the unit itself."
+                    },
+                    "unit_count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "depth",
+                    "key",
+                    "has_store",
+                    "store_supplies_subtree",
+                    "unit_count"
+                ],
+                "title": "OrgLevelResource"
+            },
+            "OrgUnitResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "level": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "depth": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "depth"
+                        ]
+                    },
+                    "parent_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "state": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "The real state it's tied to, if any.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "lga": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "The real LGA it's tied to, if any.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "store": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Its store, when its level has stores.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "child_count": {
+                        "type": "integer"
+                    },
+                    "facility_count": {
+                        "type": "integer",
+                        "description": "Outlets (not stores) on this unit itself."
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "level",
+                    "parent_id",
+                    "state",
+                    "lga",
+                    "is_active",
+                    "store",
+                    "child_count",
+                    "facility_count"
+                ],
+                "title": "OrgUnitResource"
             },
             "OrganizationResource": {
                 "type": "object",
@@ -10211,6 +11431,90 @@
                 ],
                 "title": "ReorderSuggestionResource"
             },
+            "RoleResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Set on the default hierarchy's roles.",
+                        "enum": [
+                            "admin",
+                            "federal_officer",
+                            "state_officer",
+                            "lga_officer",
+                            "sdp_staff",
+                            null
+                        ]
+                    },
+                    "scope": {
+                        "$ref": "#/components/schemas/RoleScope"
+                    },
+                    "org_level_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Unit-scoped roles: the level their units are at."
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "description": "The operations it may perform (every one for the admin role).",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "manageable_role_ids": {
+                        "type": "array",
+                        "description": "The roles its holders may give and manage, in their area (every one for the admin role).",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "is_system": {
+                        "type": "boolean",
+                        "description": "A default-hierarchy role: its scope and level stay (the admin role's permissions too)."
+                    },
+                    "user_count": {
+                        "type": "integer",
+                        "description": "Active accounts with it."
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "key",
+                    "scope",
+                    "org_level_id",
+                    "permissions",
+                    "manageable_role_ids",
+                    "is_active",
+                    "is_system",
+                    "user_count"
+                ],
+                "title": "RoleResource"
+            },
+            "RoleScope": {
+                "type": "string",
+                "description": "Where a role's holder works: the whole organization, one unit and everything below it, or one facility.\n",
+                "enum": [
+                    "organization",
+                    "unit",
+                    "facility"
+                ],
+                "title": "RoleScope"
+            },
             "SaleCollection": {
                 "type": "array",
                 "items": {
@@ -10459,8 +11763,18 @@
                 "description": "POST /facilities and PUT /facilities/{facility} (admin). SDPs only \u2014 the\nLGA / State / National stores are created with their node and aren't\nedited here. A facility stays in its LGA: its Stock Card history and\nrollups belong there, so moving one means a new facility.",
                 "properties": {
                     "lga_id": {
-                        "type": "integer",
-                        "description": "Create only: the LGA it sits in."
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Create only: the LGA it sits in (default hierarchy); or give org_unit_id."
+                    },
+                    "org_unit_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "The unit it belongs to, at any level; defaults to its LGA's unit. Can be changed later (moving it within the hierarchy)."
                     },
                     "name": {
                         "type": "string",
@@ -10512,7 +11826,6 @@
                     }
                 },
                 "required": [
-                    "lga_id",
                     "name",
                     "type"
                 ],
@@ -11353,7 +12666,7 @@
             },
             "StoreUserRequest": {
                 "type": "object",
-                "description": "POST /users \u2014 a new account on a temporary password.",
+                "description": "POST /users. The role is given either as one of the organization's roles\n(role_id, with org_unit_id or facility_id as its scope needs), or \u2014 on\nthe default hierarchy \u2014 as a role key with its facility / LGA / state.",
                 "properties": {
                     "name": {
                         "type": "string",
@@ -11365,14 +12678,36 @@
                         "maxLength": 255
                     },
                     "role": {
-                        "$ref": "#/components/schemas/UserRole"
+                        "anyOf": [
+                            {
+                                "description": "A default-hierarchy role key; or give role_id instead.\n\n| |\n|---|\n| `sdp_staff` <br/>  |\n| `lga_officer` <br/>  |\n| `state_officer` <br/>  |\n| `federal_officer` <br/>  |\n| `admin` <br/>  |\n| `owner` <br/> Runs the platform: manages organizations and their plans. Belongs to no organization and sees none of their data. |\n| `officer` <br/> Holds one of an organization's own roles, scoped to a unit or the whole organization (users.role_id says which). |\n| `staff` <br/> Holds one of an organization's own roles, scoped to one facility (users.role_id says which). |",
+                                "$ref": "#/components/schemas/UserRole"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "role_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "One of the organization's roles (GET /hierarchy); or give role instead."
+                    },
+                    "org_unit_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Unit-scoped roles (role_id): the unit they work in, at the role's level."
                     },
                     "facility_id": {
                         "type": [
                             "integer",
                             "null"
                         ],
-                        "description": "Required for sdp_staff: the facility (SDP) they work at."
+                        "description": "Facility staff: the facility (outlet) they work at."
                     },
                     "lga_id": {
                         "type": [
@@ -11400,8 +12735,7 @@
                 },
                 "required": [
                     "name",
-                    "email",
-                    "role"
+                    "email"
                 ],
                 "title": "StoreUserRequest"
             },
@@ -11590,7 +12924,7 @@
             },
             "UpdateUserRequest": {
                 "type": "object",
-                "description": "PUT /users/{user} \u2014 any subset of the fields; role and node are checked together.",
+                "description": "PUT /users/{user} \u2014 any subset of the fields; role and place are checked\ntogether. An account on one of the organization's own roles (or one given\nrole_id) is checked by role_id with org_unit_id / facility_id; a\ndefault-hierarchy one by role key with its facility / LGA / state.",
                 "properties": {
                     "name": {
                         "type": "string",
@@ -11603,6 +12937,15 @@
                     },
                     "role": {
                         "$ref": "#/components/schemas/UserRole"
+                    },
+                    "role_id": {
+                        "type": "integer"
+                    },
+                    "org_unit_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "facility_id": {
                         "type": [
@@ -11649,7 +12992,84 @@
                         "type": "string"
                     },
                     "role": {
+                        "description": "A default-hierarchy role key, or officer / staff for one of the organization's own roles (see role_id).\n| |\n|---|\n| `sdp_staff` <br/>  |\n| `lga_officer` <br/>  |\n| `state_officer` <br/>  |\n| `federal_officer` <br/>  |\n| `admin` <br/>  |\n| `owner` <br/> Runs the platform: manages organizations and their plans. Belongs to no organization and sees none of their data. |\n| `officer` <br/> Holds one of an organization's own roles, scoped to a unit or the whole organization (users.role_id says which). |\n| `staff` <br/> Holds one of an organization's own roles, scoped to one facility (users.role_id says which). |",
                         "$ref": "#/components/schemas/UserRole"
+                    },
+                    "role_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "The organization's role; null for the platform owner."
+                    },
+                    "role_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Its name, e.g. \"LGA officer\", \"Regional manager\"."
+                    },
+                    "scope": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Where the role works: the whole organization, a unit and everything below it, or one facility.",
+                        "enum": [
+                            "organization",
+                            "unit",
+                            "facility",
+                            null
+                        ]
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "description": "The operations the role may perform (docs/ROLES_AND_PERMISSIONS.md); empty for the owner.",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "org_unit": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "The unit a unit-scoped role works in, with its level and the names above it.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "level": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "integer"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            },
+                            "path": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "level",
+                            "path"
+                        ]
                     },
                     "facility_id": {
                         "type": [
@@ -11679,7 +13099,8 @@
                                     "facility",
                                     "lga",
                                     "state",
-                                    "national"
+                                    "national",
+                                    "unit"
                                 ]
                             },
                             "id": {
@@ -11753,6 +13174,11 @@
                     "name",
                     "email",
                     "role",
+                    "role_id",
+                    "role_name",
+                    "scope",
+                    "permissions",
+                    "org_unit",
                     "facility_id",
                     "lga_id",
                     "state_id",
@@ -11767,14 +13193,16 @@
             },
             "UserRole": {
                 "type": "string",
-                "description": "| |\n|---|\n| `sdp_staff` <br/>  |\n| `lga_officer` <br/>  |\n| `state_officer` <br/>  |\n| `federal_officer` <br/>  |\n| `admin` <br/>  |\n| `owner` <br/> Runs the platform: manages organizations and their plans. Belongs to no organization and sees none of their data. |",
+                "description": "| |\n|---|\n| `sdp_staff` <br/>  |\n| `lga_officer` <br/>  |\n| `state_officer` <br/>  |\n| `federal_officer` <br/>  |\n| `admin` <br/>  |\n| `owner` <br/> Runs the platform: manages organizations and their plans. Belongs to no organization and sees none of their data. |\n| `officer` <br/> Holds one of an organization's own roles, scoped to a unit or the whole organization (users.role_id says which). |\n| `staff` <br/> Holds one of an organization's own roles, scoped to one facility (users.role_id says which). |",
                 "enum": [
                     "sdp_staff",
                     "lga_officer",
                     "state_officer",
                     "federal_officer",
                     "admin",
-                    "owner"
+                    "owner",
+                    "officer",
+                    "staff"
                 ],
                 "title": "UserRole"
             }

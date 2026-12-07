@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Enums\ReorderRequestStatus;
-use App\Enums\StoreLevel;
 use App\Models\Facility;
+use App\Models\OrgUnit;
 use App\Models\ReorderRequest;
 use App\Models\User;
 use App\Support\AuditLog;
@@ -31,22 +31,27 @@ class ReorderRequestService
     ) {}
 
     /**
-     * The stores above a facility that it may ask, nearest first.
+     * The stores above a facility that it may ask, nearest first: an outlet
+     * its own unit's store and then every ancestor's; a store its
+     * ancestors'. On the default hierarchy: SDP → LGA, state, national
+     * store; LGA store → state, national; state store → national.
      *
      * @return Collection<int, Facility>
      */
     public function suppliers(Facility $facility): Collection
     {
-        $facility->loadMissing('lga.state');
-        $org = $facility->organization_id;
-        $stores = match ($facility->store_level) {
-            null => [$facility->lga ? Facility::storeForLga($facility->lga, $org) : null, $facility->lga?->state ? Facility::storeForState($facility->lga->state, $org) : null, Facility::nationalStore($org)],
-            StoreLevel::Lga => [$facility->lga?->state ? Facility::storeForState($facility->lga->state, $org) : null, Facility::nationalStore($org)],
-            StoreLevel::State => [Facility::nationalStore($org)],
-            StoreLevel::National => [],
-        };
+        $unit = OrgUnit::withoutGlobalScope(OrgUnit::ORGANIZATION_SCOPE)->find($facility->org_unit_id);
+        if ($unit === null) {
+            return new Collection;
+        }
+        $chain = $facility->isStore() ? $unit->ancestorIds() : [$unit->id, ...$unit->ancestorIds()];
 
-        return (new Collection(array_filter($stores, fn (?Facility $f) => $f?->is_active)))->values();
+        $stores = Facility::withoutGlobalScope(Facility::ORGANIZATION_SCOPE)
+            ->where('organization_id', $facility->organization_id)->where('is_store', true)->where('is_active', true)
+            ->whereIn('org_unit_id', $chain)->orderBy('id')->get()
+            ->unique('org_unit_id');
+
+        return $stores->sortBy(fn (Facility $store) => array_search($store->org_unit_id, $chain, true))->values();
     }
 
     public function canAsk(Facility $from, Facility $supplier): bool

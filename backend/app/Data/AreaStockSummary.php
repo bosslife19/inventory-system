@@ -3,9 +3,10 @@
 namespace App\Data;
 
 use App\Models\Lga;
+use App\Models\OrgUnit;
 use App\Models\State;
 
-/** One LGA or State row in a State / Federal drill-down list. Counts are facilities. */
+/** One LGA, State or unit row in a drill-down list. Counts are facilities. */
 final readonly class AreaStockSummary
 {
     /**
@@ -13,7 +14,7 @@ final readonly class AreaStockSummary
      * @param  list<array{product: array{id: int, name: string, sku: string}, facility_count: int}>  $stockOutProducts
      */
     public function __construct(
-        public Lga|State $node,
+        public Lga|State|OrgUnit $node,
         public int $facilityCount,
         public int $reportingFacilityCount,
         public array $flagCounts,

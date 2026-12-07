@@ -1,5 +1,10 @@
 # Roles & Permissions
 
+Every organization starts on the **default hierarchy** below — Federal → State → LGA, with facilities (SDPs) in
+the LGAs and a store for every LGA, state and the nation — and the five default roles in the table. Its admin
+may reshape both (Hierarchy and roles, below); until they do, everything here holds exactly.
+
+
 | Capability | sdp_staff | lga_officer | state_officer | federal_officer | admin |
 |---|---|---|---|---|---|
 | Record stock transaction (own facility) | ✅ | ❌ | ❌ | ❌ | ✅ |
@@ -118,3 +123,48 @@ Anyone can sign up (`POST /auth/register`, web `/signup` or the app's sign-up sc
 new organization on a 30-day trial with them as its admin. Its admin
 subscribes on the Billing page (or the owner records a payment made another
 way in the owner console, or extends the trial).
+
+## Hierarchy and roles an organization defines
+
+An organization's admin (anyone with `manage_hierarchy`) may change its **levels** (rename them, add one —
+e.g. Headquarters → Region → State → Branch — or remove an empty one), its **units** (the places at each
+level, each optionally tied to a real state or LGA; units move with everything below them), and its
+**roles**. Outlets (facilities) and stores belong to a unit at **any** level; each unit at a level with
+stores gets one. What the organization calls its outlets (`outlet_label`, "SDP" by default) is its own too.
+
+A **role** has a scope and a set of operations:
+
+- **scope**: `organization` (everywhere — the admin), `unit` (one unit, at the role's level, and everything
+  below it; they keep that unit's store) or `facility` (one outlet, which they keep).
+- **operations** — the admin ticks which ones each role has:
+
+| Operation | What it allows | Default roles with it |
+|---|---|---|
+| `record_stock` | Stock Card entries at the facility / store they keep | all |
+| `capture_deliveries` | Capture delivery notes (scan / form) | all |
+| `confirm_deliveries` | Confirm or reject deliveries sent to them | all |
+| `dispatch` | Issue stock from their store down the hierarchy | officers, admin |
+| `request_reorders` | Ask a store above for stock (and cancel) | all |
+| `fulfil_reorders` | Fulfil or decline requests made of their store | officers, admin |
+| `sell`, `void_sales`, `set_prices` | Point of sale at their outlet | facility staff, admin |
+| `set_levels` | Own min / EOP / max and starting AMCs | all |
+| `add_products` | Add products (and change the ones they added) | all |
+| `manage_catalog` | Change any product | admin |
+| `manage_facilities` | Add, change and close outlets | admin |
+| `manage_hierarchy` | Levels, units, roles | admin |
+| `manage_users` | Accounts with the roles their role may manage, in their area | officers, admin |
+| `manage_alerts` | Acknowledge / resolve alerts in their area | all |
+| `view_reports`, `view_audit_log` | Reports and the activity log for their area | all |
+| `import_data` | CSV imports | all |
+| `manage_billing` | Plan and payments | admin |
+
+- **manageable roles**: the roles its holders may give and manage, in their own area (the admin every role).
+
+Where things flow on any hierarchy: a store **dispatches** to the stores of the units directly below its own and
+to the outlets on its own unit — and to every outlet below it when its level's `store_supplies_subtree` is on
+(default: on for State and LGA, off for Federal, which is exactly the table above). An outlet **asks** its own
+unit's store first, then each store above; a store asks the stores above it. Alerts go to whoever keeps the
+facility's Stock Card; daily digests to every unit-scoped and organization-wide account, for their area.
+
+The default roles' scope and level stay fixed (they define the default hierarchy), but their operations and
+manageable roles can be changed; the admin role always keeps every operation.

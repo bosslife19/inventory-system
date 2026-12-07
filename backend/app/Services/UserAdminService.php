@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\RoleScope;
 use App\Enums\UserRole;
 use App\Models\Facility;
 use App\Models\Lga;
+use App\Models\OrgUnit;
+use App\Models\Role;
 use App\Models\State;
 use App\Models\User;
 use App\Support\AccountMail;
@@ -33,20 +36,18 @@ class UserAdminService
     }
 
     /**
-     * @param  array{name: string, email: string, role: string, facility_id?: int|null, lga_id?: int|null, state_id?: int|null}  $data
+     * @param  array{name: string, email: string, role?: string|null, role_id?: int|null, org_unit_id?: int|null, facility_id?: int|null, lga_id?: int|null, state_id?: int|null}  $data
      * @return array{User, string} the account and its temporary password, shown once (and emailed to it)
      */
     public function create(array $data, User $by, ?string $password = null): array
     {
         $password ??= self::temporaryPassword();
-        $role = UserRole::from($data['role']);
 
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => $password,
-            'role' => $role,
-            ...self::anchor($role, $data),
+            ...self::assignment($data),
             'is_active' => true,
             'must_change_password' => true,
             'created_by' => $by->id,
@@ -54,9 +55,9 @@ class UserAdminService
 
         AuditLog::record(
             'user.created',
-            "Account created for {$user->name} ({$user->email}) as ".self::roleLabel($user->role).self::at($user),
+            "Account created for {$user->name} ({$user->email}) as ".self::roleLabel($user).self::at($user),
             $user, AuditLog::placeOfUser($user),
-            AuditLog::snapshot($user, ['name', 'email', 'role', 'facility_id', 'lga_id', 'state_id']),
+            AuditLog::snapshot($user, ['name', 'email', 'role', 'role_id', 'facility_id', 'lga_id', 'state_id', 'org_unit_id']),
             actor: $by,
         );
         AccountMail::accountCreated($user, $password);
@@ -64,15 +65,16 @@ class UserAdminService
         return [$user, $password];
     }
 
-    /** @param  array{name?: string, email?: string, role?: string, facility_id?: int|null, lga_id?: int|null, state_id?: int|null, is_active?: bool}  $data */
+    /** @param  array{name?: string, email?: string, role?: string, role_id?: int, org_unit_id?: int|null, facility_id?: int|null, lga_id?: int|null, state_id?: int|null, is_active?: bool}  $data */
     public function update(User $user, array $data): User
     {
         return DB::transaction(function () use ($user, $data) {
-            $role = isset($data['role']) ? UserRole::from($data['role']) : $user->role;
             $fields = array_intersect_key($data, array_flip(['name', 'email', 'is_active']));
 
-            if (isset($data['role']) || array_intersect_key($data, array_flip(['facility_id', 'lga_id', 'state_id']))) {
-                $fields = [...$fields, 'role' => $role, ...self::anchor($role, [...$user->only(['facility_id', 'lga_id', 'state_id']), ...$data])];
+            if (array_intersect_key($data, array_flip(['role', 'role_id', 'org_unit_id', 'facility_id', 'lga_id', 'state_id']))) {
+                // A default-template account keeps being placed by its key and facility / LGA / state, unless given a role_id.
+                $current = [...$user->only(['facility_id', 'lga_id', 'state_id', 'org_unit_id']), 'role_id' => $user->role->isSystem() ? null : $user->role_id, 'role' => $user->role->value];
+                $fields = [...$fields, ...self::assignment([...$current, ...$data])];
             }
 
             $place = AuditLog::placeOfUser($user); // before the move, so the old area sees it leave
@@ -109,8 +111,13 @@ class UserAdminService
         return $password;
     }
 
-    private static function roleLabel(UserRole $role): string
+    private static function roleLabel(User $user): string
     {
+        $role = $user->role;
+        if (! $role->isSystem()) {
+            return $user->roleModel?->name ?? 'officer';
+        }
+
         return str_replace('_', ' ', $role === UserRole::SdpStaff ? 'facility staff' : $role->value);
     }
 
@@ -123,6 +130,7 @@ class UserAdminService
             $place instanceof Facility => " at {$place->name}",
             $place instanceof Lga => " for {$place->name} LGA",
             $place instanceof State => " for {$place->name} State",
+            $place instanceof OrgUnit => " for {$place->label()}",
             default => '',
         };
     }
@@ -134,17 +142,45 @@ class UserAdminService
     }
 
     /**
-     * Exactly one of facility_id / lga_id / state_id, matching the role
-     * (docs/DATABASE_SCHEMA.md); federal officers and admins have none.
+     * The role and where it works, as columns. Given role_id (one of the
+     * organization's roles): its unit or facility; a default-template role
+     * given that way also gets its LGA / state from the unit, as if given by
+     * key. Given a role key: exactly one of facility_id / lga_id / state_id,
+     * matching it (docs/DATABASE_SCHEMA.md); federal officers and admins
+     * have none. User::syncRole() then fills in the rest.
      *
      * @param  array<string, mixed>  $data
-     * @return array{facility_id: int|null, lga_id: int|null, state_id: int|null}
+     * @return array<string, mixed>
      */
-    private static function anchor(UserRole $role, array $data): array
+    private static function assignment(array $data): array
     {
+        $none = ['facility_id' => null, 'lga_id' => null, 'state_id' => null, 'org_unit_id' => null];
+
+        if (! empty($data['role_id'])) {
+            $role = Role::findOrFail($data['role_id']);
+            $unit = $role->scope === RoleScope::Unit && ! empty($data['org_unit_id']) ? OrgUnit::find($data['org_unit_id']) : null;
+            $fields = ['role_id' => $role->id, ...$none];
+            match ($role->scope) {
+                RoleScope::Facility => $fields['facility_id'] = $data['facility_id'] ?? null,
+                RoleScope::Unit => $fields['org_unit_id'] = $unit?->id,
+                RoleScope::Organization => null,
+            };
+            if ($role->key !== null) {
+                $fields['role'] = UserRole::from($role->key);
+                $fields['lga_id'] = $role->key === 'lga_officer' ? $unit?->lga_id : null;
+                $fields['state_id'] = $role->key === 'state_officer' ? $unit?->state_id : null;
+            }
+
+            return $fields;
+        }
+
+        $role = UserRole::from($data['role']);
         $column = $role->nodeColumn();
 
         return [
+            'role' => $role,
+            'role_id' => null,
+            ...$none,
             'facility_id' => $column === 'facility_id' ? $data['facility_id'] : null,
             'lga_id' => $column === 'lga_id' ? $data['lga_id'] : null,
             'state_id' => $column === 'state_id' ? $data['state_id'] : null,
