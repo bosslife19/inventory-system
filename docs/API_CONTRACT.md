@@ -160,6 +160,12 @@ organization (units: those in their area). Changing: `manage_hierarchy` (the adm
 - `GET /units/{id}/stock-summary` → the State / Federal rollup shape with `node: { level: 'unit', id, name, level_name,
   parent, store }`, `children` = the units directly below (`level: 'unit'`, `level_name`), plus `outlets` (facility
   summaries for the outlets on the unit itself). Outlets anywhere below count; stores don't.
+- `GET /units/{id}/stock-activity` (`weeks?`) → Stock Card entries per week across the outlets in the unit and
+  below it, like the State one.
+- `GET /facilities` (`q?, org_unit_id?` (on that unit), `within_unit_id?` (that unit or below), `stores?`
+  (include stores), `include_inactive?`) → `{ data: [<Facility>] }`: the caller's area, by name, at most 100.
+- `/auth/me`'s `organization` also carries `outlet_label`, `custom_hierarchy` (its levels differ from the default
+  Federal → State → LGA, so clients follow the unit tree) and `root_unit_id` (its top unit).
 - `POST /roles` — `name, scope, org_level_id (unit scope), permissions?, manageable_role_ids?` → 201 `<Role>`;
   `PUT /roles/{id}` — the same, all optional, plus `is_active` (not while active accounts have it, 422). The admin
   role: only its name. Default roles keep their scope and level.
@@ -483,7 +489,8 @@ officers keeping the store asked; on fulfilment or decline, whoever keeps the re
 | `stock-movement` | `period` (required: `YYYY-MM` or `YYYY-Q1`…`Q4`) | Sheet2 of the client's E-Stock Cards template, one per facility + product with entries up to the period end: opening stock (balance at the period start; "Opening from" says whether that was the physical inventory taken at the end of the last period or the uncounted system balance), received (receipts + transfers in), used (issues + transfers out), losses / adj. (signed, + adds stock; physical-inventory differences excluded), closing = opening + received − used ± losses / adj., physical inventory (the balance after the period's last entry when that is a physical inventory, else null), difference = physical − closing, AMC (as at the period end, same rule as reorder suggestions), quantity to order = max stock (AMC × `INVENTORY_MAX_MONTHS_OF_STOCK`, or the max level without AMC), quantity required = max − (physical inventory, else closing), comments. |
 reads, like the dashboards; nothing is written back.
 
-- Common query: `area` (`facility` | `lga` | `state` | `national`), `id` (the facility / LGA / state id; omit
+- Common query: `area` (`facility` | `lga` | `state` | `unit` | `national`; `unit` = one of the organization's units and
+  everything below it), `id` (the facility / LGA / state / unit id; omit
   for national), `product_id?`, `category?`, `format?` (`json` default | `csv`), `limit?` (JSON only, ≤ 5000,
   default 2000).
 - Scope: the area must be within what the caller can see (403 otherwise; 404 for an unknown id). `facility`

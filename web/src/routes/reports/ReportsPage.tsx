@@ -1,7 +1,10 @@
 import { AlertCircle, ArrowLeftRight, CalendarClock, ClipboardList, Download, FileText, PackageSearch, Printer, ShoppingCart } from 'lucide-react'
 import { useState } from 'react'
+import { FacilityPicker, UnitPicker } from '../../components/hierarchy/Pickers'
 import { ErrorState, Loading } from '../../components/layout/PageState'
 import { useLgaFacilities, useLgas } from '../../lib/admin-queries'
+import { onCustomHierarchy } from '../../lib/auth'
+import { useHierarchy } from '../../lib/hierarchy-queries'
 import { formatDate, formatQty, todayInLagos } from '../../lib/format'
 import { useProducts, useStates } from '../../lib/queries'
 import { type ReportArea, type ReportName, type ReportParams, downloadReportCsv, useReport } from '../../lib/report-queries'
@@ -28,10 +31,20 @@ const LEVELS = [
   { value: 'ok', label: 'OK' },
 ] as const
 
-const AREA_LABEL: Record<ReportArea, string> = { national: 'All of Nigeria', state: 'A state', lga: 'An LGA', facility: 'One facility' }
+const AREA_LABEL: Record<ReportArea, string> = {
+  national: 'All of Nigeria',
+  state: 'A state',
+  lga: 'An LGA',
+  unit: 'A unit and everything below it',
+  facility: 'One facility',
+}
+
+/** On a custom hierarchy (or one of the organization's own roles) areas follow the unit tree. */
+const followsTree = (user: User) => onCustomHierarchy(user) || user.role === 'officer' || user.role === 'staff'
 
 /** Area levels this user may report on: their own node and below (the API enforces it). */
 function areaLevels(user: User): ReportArea[] {
+  if (followsTree(user)) return user.scope === 'facility' ? ['facility'] : ['unit', 'facility']
   switch (user.role) {
     case 'sdp_staff':
       return ['facility']
@@ -89,6 +102,12 @@ export function ReportsPage({ user }: { user: User }) {
   const [stateId, setStateId] = useState<number | null>(user.role === 'state_officer' ? user.state_id : null)
   const [lgaId, setLgaId] = useState<number | null>(user.role === 'lga_officer' ? user.lga_id : null)
   const [facilityId, setFacilityId] = useState<number | null>(user.facility_id ?? null)
+  const tree = followsTree(user)
+  const ownUnitId = user.org_unit?.id ?? user.organization?.root_unit_id ?? null
+  const [unitLevel, setUnitLevel] = useState<number | null>(null)
+  const [pickedUnit, setPickedUnit] = useState<number | null>(null)
+  const unitId = unitLevel ? pickedUnit : ownUnitId
+  const hierarchy = useHierarchy()
   const [productId, setProductId] = useState<number | ''>('')
   const [from, setFrom] = useState(firstOfMonth())
   const [to, setTo] = useState(todayInLagos())
@@ -103,7 +122,7 @@ export function ReportsPage({ user }: { user: User }) {
 
   const states = useStates()
   const lgas = useLgas(user.role === 'lga_officer' ? null : stateId)
-  const facilities = useLgaFacilities(user.role === 'sdp_staff' ? null : lgaId)
+  const facilities = useLgaFacilities(user.scope === 'facility' ? null : lgaId)
   const products = useProducts()
 
   const def = REPORTS.find((r) => r.name === report)!
@@ -115,7 +134,9 @@ export function ReportsPage({ user }: { user: User }) {
   const id =
     effectiveArea === 'national'
       ? undefined
-      : effectiveArea === 'state'
+      : effectiveArea === 'unit'
+        ? unitId
+        : effectiveArea === 'state'
         ? stateId
         : effectiveArea === 'lga'
           ? lgaId
@@ -151,9 +172,17 @@ export function ReportsPage({ user }: { user: User }) {
     }
   }
 
-  const showState = (effectiveArea === 'state' || effectiveArea === 'lga' || (effectiveArea === 'facility' && !useStore)) && user.role !== 'state_officer' && user.role !== 'lga_officer' && user.role !== 'sdp_staff'
-  const showLga = (effectiveArea === 'lga' || (effectiveArea === 'facility' && !useStore)) && user.role !== 'lga_officer' && user.role !== 'sdp_staff'
-  const showFacility = effectiveArea === 'facility' && !useStore && user.role !== 'sdp_staff'
+  const showState =
+    !tree &&
+    (effectiveArea === 'state' || effectiveArea === 'lga' || (effectiveArea === 'facility' && !useStore)) &&
+    user.role !== 'state_officer' &&
+    user.role !== 'lga_officer' &&
+    user.scope !== 'facility'
+  const showLga = !tree && (effectiveArea === 'lga' || (effectiveArea === 'facility' && !useStore)) && user.role !== 'lga_officer' && user.scope !== 'facility'
+  const showFacility = !tree && effectiveArea === 'facility' && !useStore && user.scope !== 'facility'
+  const showTreeFacility = tree && effectiveArea === 'facility' && !useStore && user.scope !== 'facility'
+  const ownLevelDepth = hierarchy.data?.levels.find((l) => l.id === user.org_unit?.level.id)?.depth ?? -1
+  const lowerLevels = [...(hierarchy.data?.levels ?? [])].filter((l) => l.depth > ownLevelDepth).sort((a, b) => a.depth - b.depth)
   const data = result.data
 
   return (
@@ -222,6 +251,37 @@ export function ReportsPage({ user }: { user: User }) {
                 <option value="sdp">A facility</option>
                 <option value="store">{store.name}</option>
               </select>
+            </label>
+          )}
+          {tree && effectiveArea === 'unit' && (
+            <label>
+              <span>Unit</span>
+              <select
+                value={unitLevel ?? ''}
+                onChange={(e) => {
+                  setUnitLevel(e.target.value ? Number(e.target.value) : null)
+                  setPickedUnit(null)
+                }}
+              >
+                <option value="">All of {user.org_unit?.name ?? 'the organization'}</option>
+                {lowerLevels.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    A {l.name}…
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {tree && effectiveArea === 'unit' && unitLevel && (
+            <label>
+              <span>{lowerLevels.find((l) => l.id === unitLevel)?.name}</span>
+              <UnitPicker levelId={unitLevel} value={pickedUnit} onChange={setPickedUnit} placeholder="Choose…" />
+            </label>
+          )}
+          {showTreeFacility && (
+            <label>
+              <span>{user.organization?.outlet_label ?? 'Facility'}</span>
+              <FacilityPicker value={facilityId} onChange={setFacilityId} placeholder="Choose…" />
             </label>
           )}
           {showState && (

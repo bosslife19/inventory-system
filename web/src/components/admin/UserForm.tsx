@@ -2,12 +2,13 @@ import { AlertCircle, Save, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useCreateUser, useLgaFacilities, useLgas, useUpdateUser } from '../../lib/admin-queries'
 import { fieldErrors } from '../../lib/api-client'
-import { manageableRoles } from '../../lib/auth'
-import { ROLE_LABEL } from '../../lib/format'
+import { onCustomHierarchy, rolesManagedBy } from '../../lib/auth'
+import { useHierarchy } from '../../lib/hierarchy-queries'
 import { accountsFull } from '../../lib/plan'
 import { useStates } from '../../lib/queries'
 import type { User, UserRole } from '../../lib/types'
 import { Field } from '../form/Field'
+import { FacilityPicker, UnitPicker } from '../hierarchy/Pickers'
 
 interface Props {
   me: User
@@ -21,12 +22,16 @@ interface Props {
 const toId = (v: string) => (v ? Number(v) : null)
 
 /**
- * Create or edit an account. The roles offered and the places they can be
- * anchored follow what the API allows the signed-in user (one level down,
- * in their own area); the API re-checks everything.
+ * Create or edit an account. The roles offered are the organization's roles
+ * the signed-in user may give; where it works follows the role: a default
+ * role on the default hierarchy is placed by state / LGA / facility as
+ * before, anything else by unit (at the role's level) or facility. The API
+ * re-checks everything.
  */
 export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
-  const roles = manageableRoles(me)
+  const hierarchy = useHierarchy()
+  const roles = rolesManagedBy(me, hierarchy.data?.roles ?? [])
+  const custom = onCustomHierarchy(me)
   const limits = me.organization?.limits
   // Paid tier: creating, or bringing back a deactivated account, needs a free place.
   const noPlace = accountsFull(me) && !(user && user.is_active)
@@ -40,7 +45,12 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
 
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
-  const [role, setRole] = useState<UserRole>(user?.role ?? roles[0])
+  const [roleId, setRoleId] = useState<number | null>(user?.role_id ?? null)
+  const chosen = roles.find((r) => r.id === roleId) ?? (roleId === null ? roles[0] : undefined)
+  // Default roles on the default hierarchy keep the state / LGA / facility pickers (and the API's role key).
+  const legacy = !custom && chosen?.key != null && chosen.key !== 'admin'
+  const role = (legacy ? chosen!.key : chosen?.key ?? 'officer') as UserRole
+  const [unitId, setUnitId] = useState<number | null>(user?.org_unit?.id ?? null)
   // Edits know only the node's names (node.path), so the pickers start from those.
   const [stateId, setStateId] = useState<number | null>(ownState ?? user?.state_id ?? null)
   const [stateName] = useState(user && user.role !== 'state_officer' ? user.node.path[0] : null)
@@ -55,18 +65,28 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
   const resolvedLga = lgaId ?? lgas.data?.find((l) => l.name === lgaName)?.id ?? null
   const facilities = useLgaFacilities(role === 'sdp_staff' ? resolvedLga : null)
 
-  const needsState = role === 'state_officer' || ((role === 'lga_officer' || role === 'sdp_staff') && !ownState && !ownLga)
-  const needsLga = (role === 'lga_officer' || role === 'sdp_staff') && !ownLga
+  const needsState = legacy && (role === 'state_officer' || ((role === 'lga_officer' || role === 'sdp_staff') && !ownState && !ownLga))
+  const needsLga = legacy && (role === 'lga_officer' || role === 'sdp_staff') && !ownLga
+  const needsUnit = !legacy && chosen?.scope === 'unit'
+  const needsFacility = legacy ? role === 'sdp_staff' : chosen?.scope === 'facility'
   const pending = create.isPending || update.isPending
 
   function body() {
+    const base = { name: name.trim(), email: email.trim() }
+    if (legacy) {
+      return {
+        ...base,
+        role,
+        state_id: role === 'state_officer' ? resolvedState : null,
+        lga_id: role === 'lga_officer' ? resolvedLga : null,
+        facility_id: role === 'sdp_staff' ? facilityId : null,
+      }
+    }
     return {
-      name: name.trim(),
-      email: email.trim(),
-      role,
-      state_id: role === 'state_officer' ? resolvedState : null,
-      lga_id: role === 'lga_officer' ? resolvedLga : null,
-      facility_id: role === 'sdp_staff' ? facilityId : null,
+      ...base,
+      role_id: chosen?.id,
+      org_unit_id: needsUnit ? unitId : null,
+      facility_id: needsFacility ? facilityId : null,
     }
   }
 
@@ -76,9 +96,11 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
     const found: Record<string, string> = {}
     if (!b.name) found.name = 'Enter their name.'
     if (!/^\S+@\S+\.\S+$/.test(b.email)) found.email = 'Enter a valid email address.'
-    if (role === 'state_officer' && !b.state_id) found.state_id = 'Choose the state.'
-    if (role === 'lga_officer' && !b.lga_id) found.lga_id = 'Choose the LGA.'
-    if (role === 'sdp_staff' && !b.facility_id) found.facility_id = 'Choose the facility.'
+    if (!chosen) found.role = 'Choose a role.'
+    if (legacy && role === 'state_officer' && !resolvedState) found.state_id = 'Choose the state.'
+    if (legacy && role === 'lga_officer' && !resolvedLga) found.lga_id = 'Choose the LGA.'
+    if (needsUnit && !unitId) found.org_unit_id = `Choose where this ${chosen?.name.toLowerCase()} works.`
+    if (needsFacility && !facilityId) found.facility_id = 'Choose the facility.'
     setErrors(found)
     if (Object.keys(found).length) return
 
@@ -90,7 +112,9 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
     }
   }
 
-  const general = Object.entries(errors).filter(([k]) => !['name', 'email', 'role', 'state_id', 'lga_id', 'facility_id'].includes(k))
+  const general = Object.entries(errors).filter(
+    ([k]) => !['name', 'email', 'role', 'role_id', 'state_id', 'lga_id', 'org_unit_id', 'facility_id'].includes(k),
+  )
 
   return (
     <form onSubmit={submit} noValidate className="stack" style={{ gap: '0.9rem' }}>
@@ -104,22 +128,36 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
       </div>
 
       <div className="field-row">
-        <Field label="Role" error={errors.role}>
+        <Field label="Role" error={errors.role ?? errors.role_id}>
           <select
-            value={role}
-            disabled={roles.length === 1}
+            value={chosen?.id ?? ''}
+            disabled={roles.length <= 1}
             onChange={(e) => {
-              setRole(e.target.value as UserRole)
+              setRoleId(Number(e.target.value))
               setFacilityId(null)
+              setUnitId(null)
             }}
           >
+            {hierarchy.isPending && <option value="">Loading…</option>}
             {roles.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
+              <option key={r.id} value={r.id}>
+                {r.name}
               </option>
             ))}
           </select>
         </Field>
+
+        {needsUnit && (
+          <Field label={hierarchy.data?.levels.find((l) => l.id === chosen?.org_level_id)?.name ?? 'Unit'} error={errors.org_unit_id}>
+            <UnitPicker levelId={chosen?.org_level_id ?? null} value={unitId} onChange={setUnitId} />
+          </Field>
+        )}
+
+        {!legacy && needsFacility && (
+          <Field label={me.organization?.outlet_label ?? 'Facility'} error={errors.facility_id}>
+            <FacilityPicker value={facilityId} onChange={setFacilityId} currentName={user?.node.level === 'facility' ? user.node.name : undefined} />
+          </Field>
+        )}
 
         {needsState && (
           <Field label="State" error={errors.state_id}>
@@ -161,7 +199,7 @@ export function UserForm({ me, user, onCreated, onSaved, onCancel }: Props) {
           </Field>
         )}
 
-        {role === 'sdp_staff' && (
+        {legacy && role === 'sdp_staff' && (
           <Field label="Facility" error={errors.facility_id}>
             <select value={facilityId ?? ''} disabled={!resolvedLga} onChange={(e) => setFacilityId(toId(e.target.value))}>
               <option value="">{resolvedLga ? 'Select…' : 'Choose an LGA first'}</option>

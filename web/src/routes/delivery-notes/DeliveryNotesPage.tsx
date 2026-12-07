@@ -52,7 +52,7 @@ export function DeliveryNotesPage({ facilityId, user }: { facilityId: number; us
     <div className="stack">
       <header className="page-head">
         <div>
-          <Link to={user.role === 'sdp_staff' ? '/sdp' : `/facilities/${facilityId}`} className="back-link">
+          <Link to={user.scope === 'facility' ? '/sdp' : `/facilities/${facilityId}`} className="back-link">
             <ArrowLeft size={15} /> {f.name}
           </Link>
           <p className="eyebrow">Deliveries</p>

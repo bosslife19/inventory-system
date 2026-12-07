@@ -62,6 +62,12 @@ class MembershipResource extends JsonResource
              * @var array{max_accounts: int|null, accounts_in_use: int, max_facilities: int|null, facilities_in_use: int}|null
              */
             'limits' => PlanLimits::usage($this->resource),
+            /** What it calls its facilities ("SDP" by default). */
+            'outlet_label' => $this->outlet_label,
+            /** Its levels differ from the default Federal → State → LGA: clients show the unit tree (/units/{id}) instead of the state / LGA pages. */
+            'custom_hierarchy' => $this->hasCustomHierarchy(),
+            /** The top unit, where organization-wide accounts start on a custom hierarchy. */
+            'root_unit_id' => $this->rootUnit()?->id,
         ];
     }
 }

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from './api-client'
 import { useAuthStore } from './auth-store'
-import type { User, UserRole } from './types'
+import type { Permission, Role, User, UserRole } from './types'
 
 export function useMe() {
   const token = useAuthStore((s) => s.token)
@@ -76,8 +76,29 @@ export function useLogout() {
   })
 }
 
-/** Role-driven landing route (web/CLAUDE.md rule 1). */
+/** May the user's role perform this operation (somewhere in their area)? UX only — the API re-checks. */
+export function can(user: User, permission: Permission): boolean {
+  return user.permissions.includes(permission)
+}
+
+/** The organization follows its own unit tree rather than Federal → State → LGA. */
+export function onCustomHierarchy(user: User): boolean {
+  return user.organization?.custom_hierarchy ?? false
+}
+
+/**
+ * Role-driven landing route (web/CLAUDE.md rule 1): facility roles their
+ * facility; on a custom hierarchy (or one of the organization's own roles)
+ * their unit, or the top unit for organization-wide roles; otherwise the
+ * default LGA / State / Federal dashboards.
+ */
 export function homePath(user: User): string {
+  if (user.role === 'owner') return '/owner'
+  if (user.scope === 'facility' && user.facility_id) return '/sdp'
+  if (onCustomHierarchy(user) || user.role === 'officer') {
+    const unitId = user.org_unit?.id ?? user.organization?.root_unit_id
+    if (unitId) return `/units/${unitId}`
+  }
   switch (user.role) {
     case 'sdp_staff':
       return '/sdp'
@@ -85,8 +106,6 @@ export function homePath(user: User): string {
       return '/lga'
     case 'state_officer':
       return '/state'
-    case 'owner':
-      return '/owner'
     default:
       return '/federal'
   }
@@ -114,8 +133,14 @@ export function manageableRoles(user: User): UserRole[] {
  */
 export function canRecordAt(user: User, facilityId: number): boolean {
   return (
-    user.role === 'admin' ||
-    (user.role === 'sdp_staff' && user.facility_id === facilityId) ||
-    user.store?.id === facilityId
+    can(user, 'record_stock') &&
+    (user.scope === 'organization' || (user.scope === 'facility' && user.facility_id === facilityId) || user.store?.id === facilityId)
   )
+}
+
+/** The organization's roles this user may give: every active one for the admin, else their role's list. */
+export function rolesManagedBy(me: User, all: Role[]): Role[] {
+  const mine = all.find((r) => r.id === me.role_id)
+  if (!mine) return []
+  return all.filter((r) => r.is_active && (mine.key === 'admin' || mine.manageable_role_ids.includes(r.id)))
 }

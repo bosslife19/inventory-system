@@ -9,7 +9,7 @@ export type ReportResult = NonNullable<
 >['data']
 
 export type ReportName = 'stock-card' | 'stock-status' | 'reorder' | 'expiry' | 'stock-movement'
-export type ReportArea = 'facility' | 'lga' | 'state' | 'national'
+export type ReportArea = 'facility' | 'lga' | 'state' | 'unit' | 'national'
 
 export interface ReportParams {
   area: ReportArea

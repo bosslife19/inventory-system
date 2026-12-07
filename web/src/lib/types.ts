@@ -89,3 +89,15 @@ export type PaymentMethod = Schemas['PaymentMethod']
 export type SaleStatus = Schemas['SaleStatus']
 export type SaleItemOption = Json<'/facilities/{facility}/sale-items'>['data'][number]
 export type SalesSummary = Json<'/facilities/{facility}/sales-summary'>['data']
+
+// The organization's own hierarchy (docs/API_CONTRACT.md: Hierarchy and roles)
+export type Hierarchy = Json<'/hierarchy'>['data']
+export type OrgLevel = Schemas['OrgLevelResource']
+export type OrgUnit = Schemas['OrgUnitResource']
+export type Role = Schemas['RoleResource']
+export type NewRole = Schemas['SaveRoleRequest']
+export type Permission = NonNullable<NewRole['permissions']>[number]
+export type RoleScope = Schemas['RoleScope']
+export type PermissionOption = Hierarchy['permissions'][number]
+export type UnitDetail = Json<'/units/{orgUnit}'>
+export type UnitSummary = Json<'/units/{orgUnit}/stock-summary'>['data']

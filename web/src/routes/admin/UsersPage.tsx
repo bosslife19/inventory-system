@@ -7,10 +7,11 @@ import { LockedAction } from '../../components/plan/Paid'
 import { ErrorState, Loading } from '../../components/layout/PageState'
 import { Modal } from '../../components/ui/Modal'
 import { type UserFilters, useResetPassword, useUpdateUser, useUsers } from '../../lib/admin-queries'
-import { manageableRoles } from '../../lib/auth'
 import { ROLE_LABEL, formatQty } from '../../lib/format'
+import { rolesManagedBy } from '../../lib/auth'
+import { useHierarchy } from '../../lib/hierarchy-queries'
 import { accountsFull, isReadOnly } from '../../lib/plan'
-import type { User, UserRole } from '../../lib/types'
+import type { User } from '../../lib/types'
 
 type Dialog =
   | { kind: 'create' }
@@ -25,7 +26,11 @@ const STATUS: { value: boolean | undefined; label: string }[] = [
 ]
 
 /** Who the signed-in user manages, in words, for the page subtitle. */
-function scopeLine(me: User): string {
+function scopeLine(me: User, roleNames: string[]): string {
+  if (me.role === 'officer' || me.organization?.custom_hierarchy) {
+    const who = roleNames.length ? roleNames.join(', ') : 'Accounts'
+    return me.org_unit ? `${who} in ${me.org_unit.name}` : `${who} across the organization`
+  }
   switch (me.role) {
     case 'admin':
       return 'Every account in the system'
@@ -44,7 +49,7 @@ function scopeLine(me: User): string {
  * deactivated, never deleted; passwords handed out are temporary.
  */
 export function UsersPage({ me }: { me: User }) {
-  const roles = manageableRoles(me)
+  const roles = rolesManagedBy(me, useHierarchy().data?.roles ?? [])
   // Paid tier: a cap on all accounts, every role together.
   const full = accountsFull(me)
   const maxAccounts = me.organization?.limits?.max_accounts
@@ -80,7 +85,7 @@ export function UsersPage({ me }: { me: User }) {
         <div>
           <p className="eyebrow">Administration</p>
           <h1>Accounts</h1>
-          <p className="muted">{scopeLine(me)}</p>
+          <p className="muted">{scopeLine(me, me.role === 'admin' ? [] : roles.map((r) => r.name))}</p>
         </div>
         <div className="head-actions">
           <BulkImportButton
@@ -127,13 +132,13 @@ export function UsersPage({ me }: { me: User }) {
             {roles.length > 1 && (
               <select
                 aria-label="Role"
-                value={filters.role ?? ''}
-                onChange={(e) => setFilters({ ...filters, role: (e.target.value || undefined) as UserRole | undefined, page: 1 })}
+                value={filters.role_id ?? ''}
+                onChange={(e) => setFilters({ ...filters, role_id: e.target.value ? Number(e.target.value) : undefined, page: 1 })}
               >
                 <option value="">All roles</option>
                 {roles.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABEL[r]}
+                  <option key={r.id} value={r.id}>
+                    {r.name}
                   </option>
                 ))}
               </select>
@@ -188,7 +193,7 @@ export function UsersPage({ me }: { me: User }) {
                       <div className="cell-title">{u.name}</div>
                       <div className="muted small">{u.email}</div>
                     </td>
-                    <td className="nowrap">{ROLE_LABEL[u.role]}</td>
+                    <td className="nowrap">{u.role_name ?? ROLE_LABEL[u.role]}</td>
                     <td className="hide-sm small">{u.node.path.join(' › ')}</td>
                     <td>
                       {!u.is_active ? (

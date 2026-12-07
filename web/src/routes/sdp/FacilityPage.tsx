@@ -19,7 +19,7 @@ import { StockBalanceTable } from '../../components/stock/StockBalanceTable'
 import { TransactionForm } from '../../components/stock/TransactionForm'
 import { KpiTile } from '../../components/ui/KpiTile'
 import { Modal } from '../../components/ui/Modal'
-import { canRecordAt } from '../../lib/auth'
+import { can, canRecordAt, onCustomHierarchy } from '../../lib/auth'
 import { LEVEL_COLOR } from '../../lib/chart-theme'
 import { LEVEL_LABEL, formatDate, formatQty } from '../../lib/format'
 import {
@@ -48,8 +48,11 @@ function expiryWatch(stock: ProductStock[]) {
     .sort((a, b) => (a.batch.expiry_date ?? '').localeCompare(b.batch.expiry_date ?? ''))
 }
 
-/** Where "back" goes: a store to its own dashboard level, an SDP to its LGA. */
+/** Where "back" goes: on a custom hierarchy its unit; otherwise a store to its own dashboard level, an SDP to its LGA. */
 function backLink(f: Facility, user: User): { to: string; label: string } | null {
+  if (onCustomHierarchy(user) && f.org_unit) {
+    return user.scope === 'facility' ? null : { to: `/units/${f.org_unit.id}`, label: f.org_unit.name }
+  }
   switch (f.store_level) {
     case 'national':
       return { to: '/federal', label: 'Nigeria' }
@@ -58,7 +61,7 @@ function backLink(f: Facility, user: User): { to: string; label: string } | null
     case 'lga':
       return f.lga && { to: `/lgas/${f.lga.id}`, label: `${f.lga.name} LGA` }
     default:
-      return user.role !== 'sdp_staff' && f.lga ? { to: `/lgas/${f.lga.id}`, label: `${f.lga.name} LGA` } : null
+      return user.scope !== 'facility' && f.lga ? { to: `/lgas/${f.lga.id}`, label: `${f.lga.name} LGA` } : null
   }
 }
 
@@ -98,13 +101,17 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
   const f = facility.data
   const rows = stock.data
   const canRecord = canRecordAt(user, facilityId)
-  const isStore = f.store_level !== null
+  const isStore = f.is_store
   const back = backLink(f, user)
-  // Everyone but the National Store has a store above to ask.
-  const canRequest = canRecord && f.store_level !== 'national'
+  // Everyone but the top store (the National Store by default) has a store above to ask.
+  const atTop = f.store_level === 'national' || (isStore && f.org_unit?.id === user.organization?.root_unit_id)
+  const canRequest = canRecord && !atTop && can(user, 'request_reorders')
   const supplyChain = hasFeature(user, 'supply_chain')
-  const place = [f.lga?.name, f.state?.name ?? 'Nigeria'].filter(Boolean).join(', ')
-  const deliveriesHref = user.role === 'sdp_staff' ? '/delivery-notes' : `/facilities/${facilityId}/delivery-notes`
+  const place =
+    f.lga || f.state || !f.org_unit
+      ? [f.lga?.name, f.state?.name ?? 'Nigeria'].filter(Boolean).join(', ')
+      : `${f.org_unit.name} ${f.org_unit.level}`
+  const deliveriesHref = user.scope === 'facility' ? '/delivery-notes' : `/facilities/${facilityId}/delivery-notes`
   const count = (pred: (s: ProductStock) => boolean) => rows.filter(pred).length
   const stockOuts = count((s) => s.level === 'stock_out')
   const low = count((s) => s.level === 'low_stock')
@@ -133,7 +140,10 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
           <h1>{f.name}</h1>
           <div className="meta-row" style={{ marginTop: '0.35rem' }}>
             <span style={{ textTransform: 'capitalize' }}>
-              <Building2 size={15} /> {isStore ? `${f.store_level === 'lga' ? 'LGA' : f.store_level} store` : f.type.replace('_', ' ')}
+              <Building2 size={15} />{' '}
+              {isStore
+                ? `${f.store_level ? (f.store_level === 'lga' ? 'LGA' : f.store_level) : (f.org_unit?.level ?? '')} store`
+                : f.type.replace('_', ' ')}
             </span>
             <span>
               <MapPin size={15} /> {place}
@@ -149,7 +159,7 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
             <Truck size={18} /> Delivery notes
           </Link>
           {!isStore && (
-            <Link to={user.role === 'sdp_staff' ? '/pos' : `/facilities/${facilityId}/pos`} className="btn btn-ghost">
+            <Link to={user.scope === 'facility' ? '/pos' : `/facilities/${facilityId}/pos`} className="btn btn-ghost">
               <ShoppingCart size={18} /> {canRecord ? 'Point of sale' : 'Sales'}
             </Link>
           )}
@@ -163,6 +173,7 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
             ))}
           {canRecord &&
             isStore &&
+            can(user, 'dispatch') &&
             (supplyChain ? (
               <button type="button" className="btn btn-ghost" onClick={() => setDispatching(true)}>
                 <Send size={18} /> Issue to facility

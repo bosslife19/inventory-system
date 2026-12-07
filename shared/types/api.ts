@@ -471,6 +471,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/facilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Outlets (and, with stores=1, stores) in the caller's area, by name:
+         *     on one unit (org_unit_id), anywhere below one (within_unit_id), or
+         *     matching q. At most 100
+         */
+        get: operations["facility.search"];
+        put?: never;
+        /** Add a facility (SDP) to an LGA (admin). The free plan has one open facility (402) */
+        post: operations["facility.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/facilities/{facility}": {
         parameters: {
             query?: never;
@@ -482,23 +504,6 @@ export interface paths {
         /** Change a facility's details, or close it with is_active=false (admin). Never deleted */
         put: operations["facility.update"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/facilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add a facility (SDP) to an LGA (admin). The free plan has one open facility (402) */
-        post: operations["facility.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -620,6 +625,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Rename, change its permissions or the roles it manages, or withdraw it (is_active=false). The admin role: only its name */
         put: operations["hierarchy.updateRole"];
         post?: never;
         delete?: never;
@@ -1433,6 +1439,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/units/{orgUnit}/stock-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock Card entries per week across the outlets in a unit and below it */
+        get: operations["stockActivity.unit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lgas/{lga}/stock-activity": {
         parameters: {
             query?: never;
@@ -2105,6 +2128,12 @@ export interface components {
                 max_facilities: number | null;
                 facilities_in_use: number;
             } | null;
+            /** @description What it calls its facilities ("SDP" by default). */
+            outlet_label: string;
+            /** @description Its levels differ from the default Federal → State → LGA: clients show the unit tree (/units/{id}) instead of the state / LGA pages. */
+            custom_hierarchy: boolean;
+            /** @description The top unit, where organization-wide accounts start on a custom hierarchy. */
+            root_unit_id: number | null;
         };
         /** NotificationCollection */
         NotificationCollection: components["schemas"]["NotificationResource"][];
@@ -2691,6 +2720,23 @@ export interface components {
             /** @description Point-of-sale price, whole naira per unit; empty = not sold (a facility may set its own). */
             selling_price?: number | null;
             /** @description false retires it: hidden from entry forms, history kept. */
+            is_active?: boolean;
+        };
+        /**
+         * SaveRoleRequest
+         * @description POST /roles and PUT /roles/{role} (manage_hierarchy). On update every field is optional.
+         */
+        SaveRoleRequest: {
+            name: string;
+            /** @description organization (everywhere), unit (a unit at org_level_id and below), or facility (one outlet). */
+            scope: components["schemas"]["RoleScope"];
+            /** @description Unit-scoped roles: the level their units are at. */
+            org_level_id?: number | null;
+            /** @description Operations from GET /hierarchy's permissions. */
+            permissions?: ("record_stock" | "capture_deliveries" | "confirm_deliveries" | "dispatch" | "request_reorders" | "fulfil_reorders" | "sell" | "void_sales" | "set_prices" | "set_levels" | "add_products" | "manage_catalog" | "manage_facilities" | "manage_hierarchy" | "manage_users" | "manage_alerts" | "view_reports" | "view_audit_log" | "import_data" | "manage_billing")[];
+            /** @description Roles its holders may give and manage (needs manage_users). */
+            manageable_role_ids?: number[];
+            /** @description false withdraws it (not while active accounts have it). */
             is_active?: boolean;
         };
         /** StateResource */
@@ -3973,6 +4019,69 @@ export interface operations {
             404: components["responses"]["ModelNotFoundException"];
         };
     };
+    "facility.search": {
+        parameters: {
+            query?: {
+                /** @description Name contains. */
+                q?: string | null;
+                /** @description On this unit itself. */
+                org_unit_id?: number | null;
+                /** @description On this unit or anywhere below it. */
+                within_unit_id?: number | null;
+                /** @description Include stores too. */
+                stores?: boolean | null;
+                include_inactive?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `FacilityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FacilityResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "facility.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFacilityRequest"];
+            };
+        };
+        responses: {
+            /** @description `FacilityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FacilityResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "facility.show": {
         parameters: {
             query?: never;
@@ -4031,35 +4140,6 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
-        };
-    };
-    "facility.store": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveFacilityRequest"];
-            };
-        };
-        responses: {
-            /** @description `FacilityResource` */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["FacilityResource"];
-                    };
-                };
-            };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -4383,7 +4463,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRoleRequest"];
+            };
+        };
         responses: {
             /** @description `RoleResource` */
             200: {
@@ -4397,6 +4481,8 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "hierarchy.updateRole": {
@@ -4409,7 +4495,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRoleRequest"];
+            };
+        };
         responses: {
             /** @description `RoleResource` */
             200: {
@@ -4423,7 +4513,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "import.columns": {
@@ -5844,7 +5936,7 @@ export interface operations {
                             title: string;
                             scope: {
                                 /** @enum {string} */
-                                area: "facility" | "lga" | "state" | "national";
+                                area: "facility" | "lga" | "state" | "unit" | "national";
                                 id: number | null;
                                 name: string;
                             };
@@ -6406,6 +6498,59 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "stockActivity.unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The org unit ID */
+                orgUnit: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            weeks: ({
+                                week_start: string | unknown;
+                            } & {
+                                [key: string]: unknown;
+                            })[];
+                            totals: {
+                                received: number;
+                                issued: number;
+                                other: number;
+                            };
+                            last_transaction_date: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example That unit is outside your area.
+                         */
+                        message: string;
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
         };
     };
     "stockActivity.lga": {

@@ -2,12 +2,15 @@ import { AlertCircle, Building2, Pencil, Plus, Save } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Field } from '../../components/form/Field'
+import { UnitPicker } from '../../components/hierarchy/Pickers'
 import { BulkImportButton } from '../../components/import/BulkImport'
 import { ErrorState, Loading } from '../../components/layout/PageState'
 import { LockedAction } from '../../components/plan/Paid'
 import { Modal } from '../../components/ui/Modal'
 import { useLgaFacilities, useLgas, useSaveFacility } from '../../lib/admin-queries'
 import { fieldErrors } from '../../lib/api-client'
+import { onCustomHierarchy } from '../../lib/auth'
+import { useFacilitySearch, useHierarchy } from '../../lib/hierarchy-queries'
 import { facilitiesFull, isReadOnly } from '../../lib/plan'
 import { useStates } from '../../lib/queries'
 import type { Facility, FacilityType } from '../../lib/types'
@@ -26,8 +29,138 @@ const typeLabel = (t: string) => TYPES.find((x) => x.value === t)?.label ?? t
  * Facilities (SDPs) per LGA (admin): add them, correct their details, close
  * them. States and LGAs come from the seeded dataset and the stores are
  * created automatically, so neither is edited here. Nothing is deleted.
+ * On a custom hierarchy they're listed and added per unit, at any level.
  */
 export function FacilitiesPage() {
+  const user = useUser()
+  return onCustomHierarchy(user) ? <UnitFacilities /> : <LgaFacilities />
+}
+
+/** Facilities on one unit of the organization's own hierarchy. */
+function UnitFacilities() {
+  const user = useUser()
+  const hierarchy = useHierarchy()
+  const outlet = user.organization?.outlet_label ?? 'Facility'
+  const levels = [...(hierarchy.data?.levels ?? [])].sort((a, b) => a.depth - b.depth)
+  const [levelId, setLevelId] = useState<number | null>(null)
+  const [unitId, setUnitId] = useState<number | null>(null)
+  const facilities = useFacilitySearch({ org_unit_id: unitId ?? undefined, include_inactive: true }, unitId !== null)
+  const [editing, setEditing] = useState<Facility | 'new' | null>(null)
+  const effectiveLevel = levelId ?? levels.at(-1)?.id ?? null
+
+  return (
+    <div className="stack">
+      <header className="page-head">
+        <div>
+          <p className="eyebrow">Administration</p>
+          <h1>{outlet}s</h1>
+          <p className="muted">Each sits on a unit of your hierarchy, at any level. Stores are created with their units.</p>
+        </div>
+        <div className="head-actions">
+          {isReadOnly(user) ? (
+            <LockedAction label={`New ${outlet.toLowerCase()}`} icon={<Plus size={18} />} className="btn btn-primary" />
+          ) : (
+            <button type="button" className="btn btn-primary" disabled={!unitId} onClick={() => setEditing('new')} title={unitId ? undefined : 'Choose a unit first'}>
+              <Plus size={18} /> New {outlet.toLowerCase()}
+            </button>
+          )}
+        </div>
+      </header>
+
+      <section className="card card-flush">
+        <div className="card-head">
+          <div className="filters">
+            <select
+              aria-label="Level"
+              value={effectiveLevel ?? ''}
+              onChange={(e) => {
+                setLevelId(Number(e.target.value))
+                setUnitId(null)
+              }}
+            >
+              {levels.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <UnitPicker levelId={effectiveLevel} value={unitId} onChange={setUnitId} placeholder="Choose a unit…" />
+          </div>
+        </div>
+        {!unitId ? (
+          <div className="page-state" style={{ padding: '3rem 1rem' }}>
+            <Building2 size={28} aria-hidden />
+            Choose a unit to see its {outlet.toLowerCase()}s.
+          </div>
+        ) : facilities.isError ? (
+          <ErrorState error={facilities.error} />
+        ) : facilities.isPending ? (
+          <Loading />
+        ) : facilities.data.length === 0 ? (
+          <div className="page-state" style={{ padding: '3rem 1rem' }}>
+            <Building2 size={28} aria-hidden />
+            No {outlet.toLowerCase()}s on this unit yet.
+          </div>
+        ) : (
+          <FacilityTable rows={facilities.data} onEdit={setEditing} />
+        )}
+      </section>
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        size="lg"
+        title={editing === 'new' ? `New ${outlet.toLowerCase()}` : editing ? `Edit ${editing.name}` : ''}
+        icon={<Building2 size={20} />}
+      >
+        {editing !== null && unitId && (
+          <FacilityForm facility={editing === 'new' ? undefined : editing} place={{ org_unit_id: unitId }} onDone={() => setEditing(null)} />
+        )}
+      </Modal>
+    </div>
+  )
+}
+
+function FacilityTable({ rows, onEdit }: { rows: Facility[]; onEdit: (f: Facility) => void }) {
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Facility</th>
+            <th className="hide-sm">Type</th>
+            <th className="hide-sm">Phone</th>
+            <th>Status</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((f) => (
+            <tr key={f.id}>
+              <td>
+                <Link to={`/facilities/${f.id}`} className="cell-title">
+                  {f.name}
+                </Link>
+                {f.address && <div className="muted small">{f.address}</div>}
+              </td>
+              <td className="hide-sm">{typeLabel(f.type)}</td>
+              <td className="hide-sm">{f.phone ?? '—'}</td>
+              <td>{f.is_active ? <span className="badge badge-ok">Open</span> : <span className="badge badge-neutral">Closed</span>}</td>
+              <td className="num">
+                <button type="button" className="btn btn-icon" aria-label={`Edit ${f.name}`} title="Edit" onClick={() => onEdit(f)}>
+                  <Pencil size={16} />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** The default hierarchy: SDPs per state and LGA. */
+function LgaFacilities() {
   const states = useStates()
   const [stateId, setStateId] = useState<number | null>(null)
   const [lgaId, setLgaId] = useState<number | null>(null)
@@ -118,39 +251,7 @@ export function FacilitiesPage() {
             No facilities in {lga?.name ?? 'this LGA'} yet.
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Facility</th>
-                  <th className="hide-sm">Type</th>
-                  <th className="hide-sm">Phone</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {facilities.data.map((f) => (
-                  <tr key={f.id}>
-                    <td>
-                      <Link to={`/facilities/${f.id}`} className="cell-title">
-                        {f.name}
-                      </Link>
-                      {f.address && <div className="muted small">{f.address}</div>}
-                    </td>
-                    <td className="hide-sm">{typeLabel(f.type)}</td>
-                    <td className="hide-sm">{f.phone ?? '—'}</td>
-                    <td>{f.is_active ? <span className="badge badge-ok">Open</span> : <span className="badge badge-neutral">Closed</span>}</td>
-                    <td className="num">
-                      <button type="button" className="btn btn-icon" aria-label={`Edit ${f.name}`} title="Edit" onClick={() => setEditing(f)}>
-                        <Pencil size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <FacilityTable rows={facilities.data} onEdit={setEditing} />
         )}
       </section>
 
@@ -162,14 +263,23 @@ export function FacilitiesPage() {
         icon={<Building2 size={20} />}
       >
         {editing !== null && lgaId && (
-          <FacilityForm facility={editing === 'new' ? undefined : editing} lgaId={lgaId} onDone={() => setEditing(null)} />
+          <FacilityForm facility={editing === 'new' ? undefined : editing} place={{ lga_id: lgaId }} onDone={() => setEditing(null)} />
         )}
       </Modal>
     </div>
   )
 }
 
-function FacilityForm({ facility, lgaId, onDone }: { facility?: Facility; lgaId: number; onDone: () => void }) {
+function FacilityForm({
+  facility,
+  place,
+  onDone,
+}: {
+  facility?: Facility
+  /** Where a new one goes: an LGA (default hierarchy) or a unit. */
+  place: { lga_id: number } | { org_unit_id: number }
+  onDone: () => void
+}) {
   const save = useSaveFacility()
   // At the plan's limit, a closed facility can't reopen until another closes.
   const user = useUser()
@@ -203,7 +313,7 @@ function FacilityForm({ facility, lgaId, onDone }: { facility?: Facility; lgaId:
       {
         id: facility?.id,
         body: {
-          ...(facility ? {} : { lga_id: lgaId }),
+          ...(facility ? {} : place),
           name: f.name.trim(),
           type: f.type,
           address: f.address.trim() || null,

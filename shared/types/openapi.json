@@ -1877,6 +1877,147 @@
                 }
             }
         },
+        "/facilities": {
+            "get": {
+                "operationId": "facility.search",
+                "summary": "Outlets (and, with stores=1, stores) in the caller's area, by name:\non one unit (org_unit_id), anywhere below one (within_unit_id), or\nmatching q. At most 100",
+                "tags": [
+                    "Facility"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Name contains.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "org_unit_id",
+                        "in": "query",
+                        "description": "On this unit itself.",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "within_unit_id",
+                        "in": "query",
+                        "description": "On this unit or anywhere below it.",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "stores",
+                        "in": "query",
+                        "description": "Include stores too.",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `FacilityResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/FacilityResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "facility.store",
+                "summary": "Add a facility (SDP) to an LGA (admin). The free plan has one open facility (402)",
+                "tags": [
+                    "Facility"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveFacilityRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`FacilityResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/FacilityResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/facilities/{facility}": {
             "get": {
                 "operationId": "facility.show",
@@ -1972,54 +2113,6 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    }
-                }
-            }
-        },
-        "/facilities": {
-            "post": {
-                "operationId": "facility.store",
-                "summary": "Add a facility (SDP) to an LGA (admin). The free plan has one open facility (402)",
-                "tags": [
-                    "Facility"
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/SaveFacilityRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "`FacilityResource`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/components/schemas/FacilityResource"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -2707,6 +2800,16 @@
                 "tags": [
                     "Hierarchy"
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveRoleRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": "`RoleResource`",
@@ -2728,6 +2831,12 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
             }
@@ -2735,6 +2844,7 @@
         "/roles/{role}": {
             "put": {
                 "operationId": "hierarchy.updateRole",
+                "summary": "Rename, change its permissions or the roles it manages, or withdraw it (is_active=false). The admin role: only its name",
                 "tags": [
                     "Hierarchy"
                 ],
@@ -2749,6 +2859,16 @@
                         }
                     }
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveRoleRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": "`RoleResource`",
@@ -2773,6 +2893,12 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
             }
@@ -5668,6 +5794,7 @@
                                                                 "facility",
                                                                 "lga",
                                                                 "state",
+                                                                "unit",
                                                                 "national"
                                                             ]
                                                         },
@@ -7165,6 +7292,126 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/units/{orgUnit}/stock-activity": {
+            "get": {
+                "operationId": "stockActivity.unit",
+                "summary": "Stock Card entries per week across the outlets in a unit and below it",
+                "tags": [
+                    "StockActivity"
+                ],
+                "parameters": [
+                    {
+                        "name": "orgUnit",
+                        "in": "path",
+                        "required": true,
+                        "description": "The org unit ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "weeks": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "week_start": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "type": "string"
+                                                                    },
+                                                                    {}
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "week_start"
+                                                        ],
+                                                        "additionalProperties": {}
+                                                    }
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "received": {
+                                                            "type": "number"
+                                                        },
+                                                        "issued": {
+                                                            "type": "number"
+                                                        },
+                                                        "other": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "received",
+                                                        "issued",
+                                                        "other"
+                                                    ]
+                                                },
+                                                "last_transaction_date": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "weeks",
+                                                "totals",
+                                                "last_transaction_date"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "That unit is outside your area."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -10194,6 +10441,21 @@
                             "max_facilities",
                             "facilities_in_use"
                         ]
+                    },
+                    "outlet_label": {
+                        "type": "string",
+                        "description": "What it calls its facilities (\"SDP\" by default)."
+                    },
+                    "custom_hierarchy": {
+                        "type": "boolean",
+                        "description": "Its levels differ from the default Federal \u2192 State \u2192 LGA: clients show the unit tree (/units/{id}) instead of the state / LGA pages."
+                    },
+                    "root_unit_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "The top unit, where organization-wide accounts start on a custom hierarchy."
                     }
                 },
                 "required": [
@@ -10207,7 +10469,10 @@
                     "days_left",
                     "renewal_due",
                     "features",
-                    "limits"
+                    "limits",
+                    "outlet_label",
+                    "custom_hierarchy",
+                    "root_unit_id"
                 ],
                 "title": "MembershipResource"
             },
@@ -12099,6 +12364,72 @@
                     "reorder_level"
                 ],
                 "title": "SaveProductRequest"
+            },
+            "SaveRoleRequest": {
+                "type": "object",
+                "description": "POST /roles and PUT /roles/{role} (manage_hierarchy). On update every field is optional.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "scope": {
+                        "description": "organization (everywhere), unit (a unit at org_level_id and below), or facility (one outlet).",
+                        "$ref": "#/components/schemas/RoleScope"
+                    },
+                    "org_level_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Unit-scoped roles: the level their units are at."
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "description": "Operations from GET /hierarchy's permissions.",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "record_stock",
+                                "capture_deliveries",
+                                "confirm_deliveries",
+                                "dispatch",
+                                "request_reorders",
+                                "fulfil_reorders",
+                                "sell",
+                                "void_sales",
+                                "set_prices",
+                                "set_levels",
+                                "add_products",
+                                "manage_catalog",
+                                "manage_facilities",
+                                "manage_hierarchy",
+                                "manage_users",
+                                "manage_alerts",
+                                "view_reports",
+                                "view_audit_log",
+                                "import_data",
+                                "manage_billing"
+                            ]
+                        }
+                    },
+                    "manageable_role_ids": {
+                        "type": "array",
+                        "description": "Roles its holders may give and manage (needs manage_users).",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "description": "false withdraws it (not while active accounts have it)."
+                    }
+                },
+                "required": [
+                    "name",
+                    "scope"
+                ],
+                "title": "SaveRoleRequest"
             },
             "StateResource": {
                 "type": "object",

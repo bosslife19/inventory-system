@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Facility;
 use App\Models\Lga;
+use App\Models\OrgUnit;
 use App\Models\State;
 use App\Services\StockActivityService;
 use App\Support\HierarchyScope;
@@ -52,6 +53,17 @@ class StockActivityController extends Controller
         return response()->json([
             'data' => $activity->weekly($scope->scopeFacilities(Facility::query()->servicePoints())->select('facilities.id'), $this->weeks($request)),
         ]);
+    }
+
+    /** Stock Card entries per week across the outlets in a unit and below it. */
+    public function unit(Request $request, OrgUnit $orgUnit, HierarchyScope $scope, StockActivityService $activity): JsonResponse
+    {
+        abort_unless($scope->isNational() || ($scope->unit()?->contains($orgUnit) ?? false), 403, 'That unit is outside your area.');
+        $facilityIds = $scope->scopeFacilities(Facility::query()->servicePoints())
+            ->whereIn('facilities.org_unit_id', OrgUnit::query()->subtreeOf($orgUnit)->select('id'))
+            ->select('facilities.id');
+
+        return response()->json(['data' => $activity->weekly($facilityIds, $this->weeks($request))]);
     }
 
     private function weeks(Request $request): int

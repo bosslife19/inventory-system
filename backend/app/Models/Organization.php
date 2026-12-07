@@ -131,6 +131,21 @@ class Organization extends Model
         return (int) self::today()->diffInDays($lastDay) + 1;
     }
 
+    /** Its levels are no longer exactly the default Federal → State → LGA (clients then follow the unit tree). */
+    public function hasCustomHierarchy(): bool
+    {
+        $levels = OrgLevel::withoutGlobalScope(OrgLevel::ORGANIZATION_SCOPE)->where('organization_id', $this->id)->orderBy('depth')->pluck('key');
+
+        return $levels->all() !== [OrgLevel::NATIONAL, OrgLevel::STATE, OrgLevel::LGA];
+    }
+
+    /** The top unit (the nation on the default hierarchy). */
+    public function rootUnit(): ?OrgUnit
+    {
+        return OrgUnit::withoutGlobalScope(OrgUnit::ORGANIZATION_SCOPE)->where('organization_id', $this->id)
+            ->whereNull('parent_id')->where('is_active', true)->orderBy('id')->first();
+    }
+
     public function logoUrl(): ?string
     {
         // The file name changes with each upload, so the URL can be cached forever.

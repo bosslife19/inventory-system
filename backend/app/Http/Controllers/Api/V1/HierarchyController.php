@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\Permission;
-use App\Enums\RoleScope;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SaveRoleRequest;
 use App\Http\Resources\OrgLevelResource;
 use App\Http\Resources\OrgUnitResource;
 use App\Http\Resources\RoleResource;
@@ -176,39 +176,15 @@ class HierarchyController extends Controller
 
     // ---------------------------------------------------------------- roles
 
-    public function storeRole(Request $request, HierarchyScope $scope): RoleResource
+    public function storeRole(SaveRoleRequest $request): RoleResource
     {
-        $this->ensureManager($scope);
-
-        return RoleResource::make($this->hierarchy->addRole($request->user()->organization, $this->roleRules($request, null), $request->user()));
+        return RoleResource::make($this->hierarchy->addRole($request->user()->organization, $request->validated(), $request->user()));
     }
 
-    public function updateRole(Request $request, Role $role, HierarchyScope $scope): RoleResource
+    /** Rename, change its permissions or the roles it manages, or withdraw it (is_active=false). The admin role: only its name. */
+    public function updateRole(SaveRoleRequest $request, Role $role): RoleResource
     {
-        $this->ensureManager($scope);
-
-        return RoleResource::make($this->hierarchy->updateRole($role, $this->roleRules($request, $role), $request->user()));
-    }
-
-    /** @return array<string, mixed> */
-    private function roleRules(Request $request, ?Role $role): array
-    {
-        $required = $role ? 'sometimes' : 'required';
-        $scope = $request->input('scope', $role?->scope?->value);
-
-        return $request->validate([
-            'name' => [$required, 'string', 'max:100', Rule::unique('roles', 'name')->where('organization_id', Tenant::id())->ignore($role)],
-            /** organization (everywhere), unit (a unit at org_level_id and below), or facility (one outlet). */
-            'scope' => [$required, Rule::enum(RoleScope::class)],
-            'org_level_id' => [$scope === RoleScope::Unit->value && ! $role ? 'required' : 'nullable', 'integer', Rule::exists('org_levels', 'id')->where('organization_id', Tenant::id())],
-            /** Operations from GET /hierarchy's permissions. */
-            'permissions' => ['sometimes', 'array'],
-            'permissions.*' => ['string', Rule::in(Permission::values())],
-            /** Roles its holders may give and manage (needs manage_users). */
-            'manageable_role_ids' => ['sometimes', 'array'],
-            'manageable_role_ids.*' => ['integer', Rule::exists('roles', 'id')->where('organization_id', Tenant::id())],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
+        return RoleResource::make($this->hierarchy->updateRole($role, $request->validated(), $request->user()));
     }
 
     // ---------------------------------------------------------------- helpers

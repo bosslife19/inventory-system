@@ -2,11 +2,12 @@ import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { RequireAuth } from './components/auth/RequireAuth'
 import { AppShell } from './components/layout/AppShell'
 import { OwnerShell } from './components/layout/OwnerShell'
-import { homePath, manageableRoles } from './lib/auth'
+import { can, homePath } from './lib/auth'
 import { useUser } from './lib/user-context'
 import { AccountPage } from './routes/account/AccountPage'
 import { ActivityPage } from './routes/activity/ActivityPage'
 import { FacilitiesPage } from './routes/admin/FacilitiesPage'
+import { HierarchyPage } from './routes/admin/HierarchyPage'
 import { ProductsPage } from './routes/admin/ProductsPage'
 import { UsersPage } from './routes/admin/UsersPage'
 import { AlertsPage } from './routes/alerts/AlertsPage'
@@ -28,6 +29,7 @@ import { ReportsPage } from './routes/reports/ReportsPage'
 import { FacilityPage } from './routes/sdp/FacilityPage'
 import { StatePage } from './routes/state/StatePage'
 import { StockLevelsPage } from './routes/sdp/StockLevelsPage'
+import { UnitPage } from './routes/unit/UnitPage'
 
 // One dashboard shell, role-driven routing (web/CLAUDE.md rule 1). Access is
 // enforced by the API; these routes only decide what to show.
@@ -66,6 +68,12 @@ function ById({ page }: { page: 'facility' | 'lga' | 'state' }) {
   }
 }
 
+/** A unit of the organization's own hierarchy. */
+function Unit() {
+  const id = Number(useParams().id)
+  return <UnitPage key={id} unitId={id} user={useUser()} />
+}
+
 /** Delivery notes: own facility for facility staff, or a facility's from a drill-down. */
 function Deliveries() {
   const user = useUser()
@@ -75,17 +83,19 @@ function Deliveries() {
   return <DeliveryNotesPage key={facilityId} facilityId={facilityId} user={user} />
 }
 
-/** Administration screens: accounts for anyone who manages some, facilities for admins. */
-function Admin({ page }: { page: 'users' | 'facilities' }) {
+/** Administration screens, each for whoever's role has the matching operation. */
+function Admin({ page }: { page: 'users' | 'facilities' | 'hierarchy' }) {
   const user = useUser()
-  const allowed = page === 'users' ? manageableRoles(user).length > 0 : user.role === 'admin'
-  if (!allowed) return <Navigate to={homePath(user)} replace />
+  const needs = { users: 'manage_users', facilities: 'manage_facilities', hierarchy: 'manage_hierarchy' } as const
+  if (!can(user, needs[page])) return <Navigate to={homePath(user)} replace />
 
   switch (page) {
     case 'users':
       return <UsersPage me={user} />
     case 'facilities':
       return <FacilitiesPage />
+    case 'hierarchy':
+      return <HierarchyPage />
   }
 }
 
@@ -115,7 +125,7 @@ function Pos() {
 /** Paying for the organization's plan (admins only; Paystack, web only). */
 function Billing() {
   const user = useUser()
-  if (user.role !== 'admin' || !user.organization) return <Navigate to={homePath(user)} replace />
+  if (!can(user, 'manage_billing') || !user.organization) return <Navigate to={homePath(user)} replace />
   return <BillingPage user={user} />
 }
 
@@ -182,6 +192,7 @@ export default function App() {
         <Route path="/levels" element={<Levels />} />
         <Route path="/facilities/:id/levels" element={<Levels />} />
         <Route path="/admin/facilities" element={<Admin page="facilities" />} />
+        <Route path="/admin/hierarchy" element={<Admin page="hierarchy" />} />
         <Route path="/billing" element={<Billing />} />
         <Route path="/delivery-notes" element={<Deliveries />} />
         <Route path="/facilities/:id/delivery-notes" element={<Deliveries />} />
@@ -190,6 +201,7 @@ export default function App() {
         <Route path="/facilities/:id" element={<ById page="facility" />} />
         <Route path="/lgas/:id" element={<ById page="lga" />} />
         <Route path="/states/:id" element={<ById page="state" />} />
+        <Route path="/units/:id" element={<Unit />} />
         <Route path="/owner" element={<Owner page="organizations" />} />
         <Route path="/owner/organizations/:id" element={<Owner page="organization" />} />
         <Route path="/owner/plans" element={<Owner page="plans" />} />

@@ -152,6 +152,11 @@ it('scopes custom roles to their unit and holds them to their permissions', func
     // …and the default organization's facilities are another tenant's.
     $manager()->getJson("/api/v1/facilities/{$this->h['facilities']['kawo']->id}")->assertNotFound();
 
+    // Facility search stays in their area.
+    $manager()->getJson('/api/v1/facilities?q=Acme')->assertOk()->assertJsonPath('data.0.name', 'Acme Pharmacy Kaduna')->assertJsonCount(1, 'data');
+    $manager()->getJson("/api/v1/facilities?within_unit_id={$a['north']['id']}&stores=1")->assertOk()->assertJsonCount(3, 'data');
+    ($this->as)($a['cashierUser'])->getJson('/api/v1/facilities?stores=1')->assertOk()->assertJsonCount(1, 'data');
+
     // They may give the cashier role in their region, nothing else.
     $manager()->postJson('/api/v1/users', ['name' => 'Two', 'email' => 'two@acme.test', 'role_id' => $a['cashier']['id'], 'facility_id' => $a['pharmacy']['id']])->assertCreated();
     $manager()->postJson('/api/v1/users', ['name' => 'Three', 'email' => 'three@acme.test', 'role_id' => $a['manager']['id'], 'org_unit_id' => $a['north']['id']])
@@ -197,8 +202,15 @@ it('rolls any unit up from the outlets below it', function () {
         ->assertJsonPath('data.facility_count', 1)
         ->assertJsonPath('data.children.0.name', 'North')->assertJsonPath('data.children.0.level', 'unit')
         ->assertJsonPath('data.children.0.facility_count', 1)->assertJsonPath('data.children.0.flag_counts.low_stock', 1);
-    $this->getJson("/api/v1/units/{$a['branch']['id']}/stock-summary")->assertOk()
+    $this->getJson("/api/v1/units/{$a['hq']['id']}/stock-activity")->assertOk()->assertJsonCount(12, 'data.weeks');
+    $this->getJson('/api/v1/auth/me')->assertJsonPath('data.organization.custom_hierarchy', true)
+        ->assertJsonPath('data.organization.root_unit_id', $a['hq']['id']);
+    $this->actingAs($this->h['users']['admin'])->getJson('/api/v1/auth/me')->assertJsonPath('data.organization.custom_hierarchy', false);
+    $this->actingAs($this->admin->fresh())->getJson("/api/v1/units/{$a['branch']['id']}/stock-summary")->assertOk()
         ->assertJsonPath('data.outlets.0.name', 'Acme Pharmacy Kaduna');
+
+    $this->getJson("/api/v1/reports/stock-status?area=unit&id={$a['north']['id']}")->assertOk()
+        ->assertJsonPath('data.scope.name', 'North Region')->assertJsonCount(1, 'data.rows');
 
     // The cashier has no area to roll up.
     ($this->as)($a['cashierUser'])->getJson("/api/v1/units/{$a['north']['id']}/stock-summary")->assertForbidden();

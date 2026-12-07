@@ -1,7 +1,7 @@
-import { Bell, Building2, ChevronRight, ClipboardList, CreditCard, FileText, Gauge, History, LayoutDashboard, ListChecks, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, Truck, UserCog, Warehouse } from 'lucide-react'
+import { Bell, Building2, ChevronRight, ClipboardList, CreditCard, FileText, Gauge, History, LayoutDashboard, ListChecks, LogOut, Menu, Network, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, Truck, UserCog, Warehouse } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Link, Outlet } from 'react-router-dom'
-import { homePath, manageableRoles, useLogout } from '../../lib/auth'
+import { can, homePath, useLogout } from '../../lib/auth'
 import { useAlertCount, useDeliveryNoteCount, useReorderRequests } from '../../lib/queries'
 import { AlertBadge } from '../alerts/AlertBadge'
 import { Brand, PartnerBadge } from './Brand'
@@ -74,17 +74,17 @@ export function AppShell({ user }: { user: User }) {
           <NavLink to={home} end onClick={close}>
             <LayoutDashboard size={18} /> <span className="nav-text">Dashboard</span>
           </NavLink>
-          {user.role === 'sdp_staff' && (
+          {user.scope === 'facility' && (
             <a href={`${home}#history`} onClick={close}>
               <History size={18} /> <span className="nav-text">Inventory history</span>
             </a>
           )}
-          {user.role === 'sdp_staff' && (
+          {user.scope === 'facility' && (
             <NavLink to="/pos" onClick={close}>
               <ShoppingCart size={18} /> <span className="nav-text">Point of sale</span>
             </NavLink>
           )}
-          {user.role === 'sdp_staff' && (
+          {user.scope === 'facility' && (
             <NavLink to="/delivery-notes" onClick={close}>
               <Truck size={18} /> <span className="nav-text">Delivery notes</span>
               {deliveryCount}
@@ -127,21 +127,26 @@ export function AppShell({ user }: { user: User }) {
           </NavLink>
         </nav>
 
-        {(manageableRoles(user).length > 0 || user.role === 'admin') && (
+        {(can(user, 'manage_users') || can(user, 'manage_facilities') || can(user, 'manage_hierarchy') || can(user, 'manage_billing')) && (
           <>
             <div className="nav-label">Administration</div>
             <nav className="nav" aria-label="Administration">
-              {manageableRoles(user).length > 0 && (
+              {can(user, 'manage_users') && (
                 <NavLink to="/admin/users" onClick={close}>
                   <UserCog size={18} /> <span className="nav-text">Accounts</span>
                 </NavLink>
               )}
-              {user.role === 'admin' && (
+              {can(user, 'manage_facilities') && (
                 <NavLink to="/admin/facilities" onClick={close}>
                   <Building2 size={18} /> <span className="nav-text">Facilities</span>
                 </NavLink>
               )}
-              {user.role === 'admin' && (
+              {can(user, 'manage_hierarchy') && (
+                <NavLink to="/admin/hierarchy" onClick={close}>
+                  <Network size={18} /> <span className="nav-text">Hierarchy & roles</span>
+                </NavLink>
+              )}
+              {can(user, 'manage_billing') && user.organization && (
                 <NavLink to="/billing" onClick={close}>
                   <CreditCard size={18} /> <span className="nav-text">Billing</span>
                 </NavLink>

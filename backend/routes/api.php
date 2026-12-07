@@ -120,6 +120,7 @@ Route::prefix('v1')->group(function () {
         Route::get('units/{orgUnit}', [HierarchyController::class, 'showUnit']);
         Route::put('units/{orgUnit}', [HierarchyController::class, 'updateUnit']);
         Route::get('units/{orgUnit}/stock-summary', [RollupSummaryController::class, 'unit']);
+        Route::get('units/{orgUnit}/stock-activity', [StockActivityController::class, 'unit']);
         Route::post('roles', [HierarchyController::class, 'storeRole']);
         Route::put('roles/{role}', [HierarchyController::class, 'updateRole']);
 
@@ -133,6 +134,7 @@ Route::prefix('v1')->group(function () {
         Route::get('federal/stock-summary', [RollupSummaryController::class, 'federal']);
         Route::get('federal/stock-activity', [StockActivityController::class, 'federal']);
         Route::get('facilities/{facility}/stock-activity', [StockActivityController::class, 'facility']);
+        Route::get('facilities', [FacilityController::class, 'search']);
         Route::get('facilities/{facility}', [FacilityController::class, 'show']);
         Route::post('facilities', [FacilityController::class, 'store']);
         Route::put('facilities/{facility}', [FacilityController::class, 'update']);

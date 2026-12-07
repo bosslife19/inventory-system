@@ -4,6 +4,7 @@ namespace App\Reports;
 
 use App\Models\Facility;
 use App\Models\Lga;
+use App\Models\OrgUnit;
 use App\Models\State;
 use App\Support\HierarchyScope;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -13,7 +14,8 @@ use Illuminate\Database\Query\JoinClause;
 
 /**
  * Which facilities a report covers: one facility (SDP or store), or the SDPs
- * of an LGA, a state or the whole country — always within what the caller
+ * of an LGA, a state, a unit of the organization's own hierarchy (and
+ * everything below it) or the whole country — always within what the caller
  * can see (HierarchyScope), like the dashboards. Area reports count SDPs
  * only; a store's own report is area=facility with the store's id.
  */
@@ -50,6 +52,12 @@ final class ReportScope
                 self::allow($scope->canViewState($state));
 
                 return new self('state', $state->id, "{$state->name} State", $sdps()->whereIn('facilities.lga_id', Lga::select('id')->where('state_id', $state->id)));
+            })(),
+            'unit' => (function () use ($scope, $id, $sdps) {
+                $unit = OrgUnit::with('level')->findOrFail($id);
+                self::allow($scope->isNational() || ($scope->unit()?->contains($unit) ?? false));
+
+                return new self('unit', $unit->id, $unit->label(), $sdps()->whereIn('facilities.org_unit_id', OrgUnit::query()->subtreeOf($unit)->select('id')));
             })(),
             'national' => (function () use ($scope, $sdps) {
                 self::allow($scope->isNational());

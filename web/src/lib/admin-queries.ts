@@ -8,6 +8,8 @@ import type { Facility, NewFacility, NewProduct, NewUser, SaveProductLevels, Upd
 
 export interface UserFilters {
   role?: UserRole
+  /** One of the organization's roles. */
+  role_id?: number
   is_active?: boolean
   q?: string
   page: number
@@ -118,6 +120,8 @@ export function useSaveFacility() {
       ).data,
     onSuccess: (f) => {
       queryClient.invalidateQueries({ queryKey: ['lga-facilities'] })
+      queryClient.invalidateQueries({ queryKey: ['facility-search'] })
+      queryClient.invalidateQueries({ queryKey: ['units'] })
       queryClient.invalidateQueries({ queryKey: ['facility', f.id] })
       queryClient.invalidateQueries({ queryKey: ['lga-summary'] })
       queryClient.invalidateQueries({ queryKey: ['me'] }) // the plan's open facilities

@@ -51,8 +51,8 @@ class ReportController extends Controller
             $request->merge(['needs_order' => filter_var($request->query('needs_order'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $request->query('needs_order')]);
         }
         $filters = $request->validate([
-            /** facility (an SDP or a store), lga, state or national (SDPs only for areas). */
-            'area' => ['required', Rule::in(['facility', 'lga', 'state', 'national'])],
+            /** facility (an SDP or a store), lga, state, unit (one of the organization's units and below) or national (SDPs only for areas). */
+            'area' => ['required', Rule::in(['facility', 'lga', 'state', 'unit', 'national'])],
             /** The facility / LGA / state id; omit for national. */
             'id' => ['required_unless:area,national', 'nullable', 'integer'],
             'product_id' => ['nullable', 'integer'],
@@ -99,7 +99,7 @@ class ReportController extends Controller
             'data' => [
                 'report' => $report,
                 'title' => $definition->title(),
-                /** @var array{area: 'facility'|'lga'|'state'|'national', id: int|null, name: string} */
+                /** @var array{area: 'facility'|'lga'|'state'|'unit'|'national', id: int|null, name: string} */
                 'scope' => ['area' => $scope->area, 'id' => $scope->id, 'name' => $scope->name],
                 'generated_at' => CarbonImmutable::now(config('app.business_timezone'))->toIso8601String(),
                 /** @var list<array{key: string, label: string, type: 'text'|'number'|'date'}> */
