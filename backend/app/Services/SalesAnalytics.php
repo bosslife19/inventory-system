@@ -23,9 +23,9 @@ use Illuminate\Support\Facades\DB;
 class SalesAnalytics
 {
     /** A line's share of the sale's total after the discount. */
-    private const NET_LINE = 'CASE WHEN sales.subtotal > 0 THEN sale_items.line_total * 1.0 * sales.total / sales.subtotal ELSE 0 END';
+    public const NET_LINE = 'CASE WHEN sales.subtotal > 0 THEN sale_items.line_total * 1.0 * sales.total / sales.subtotal ELSE 0 END';
 
-    private const NET_COSTED = 'CASE WHEN sale_items.cost_total IS NOT NULL AND sales.subtotal > 0 THEN sale_items.line_total * 1.0 * sales.total / sales.subtotal ELSE 0 END';
+    public const NET_COSTED = 'CASE WHEN sale_items.cost_total IS NOT NULL AND sales.subtotal > 0 THEN sale_items.line_total * 1.0 * sales.total / sales.subtotal ELSE 0 END';
 
     public function __construct(private readonly SaleService $sales) {}
 
@@ -136,7 +136,7 @@ class SalesAnalytics
     /** @return list<array{date: string, sales: int, revenue: int, profit: int}> every day of the period, quiet ones as zeros */
     private function daily($facilityIds, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $day = $this->localDate();
+        $day = self::localDate();
         $sales = $this->sales($facilityIds, $from, $to)
             ->groupByRaw($day)->selectRaw("{$day} as d, COUNT(*) as n, SUM(sales.total) as revenue")
             ->get()->keyBy('d');
@@ -159,7 +159,7 @@ class SalesAnalytics
     }
 
     /** sold_at (UTC) as a Lagos calendar date, in SQL. Lagos keeps one offset all year. */
-    private function localDate(): string
+    public static function localDate(): string
     {
         $minutes = (int) (CarbonImmutable::now(config('app.business_timezone'))->getOffset() / 60);
 

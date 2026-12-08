@@ -1,4 +1,15 @@
-import { AlertCircle, ArrowLeftRight, CalendarClock, ClipboardList, Download, FileText, PackageSearch, Printer, ShoppingCart } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowLeftRight,
+  Banknote,
+  CalendarClock,
+  ClipboardList,
+  Download,
+  FileText,
+  PackageSearch,
+  Printer,
+  ShoppingCart,
+} from 'lucide-react'
 import { useState } from 'react'
 import { FacilityPicker, UnitPicker } from '../../components/hierarchy/Pickers'
 import { ErrorState, Loading } from '../../components/layout/PageState'
@@ -7,12 +18,29 @@ import { onCustomHierarchy } from '../../lib/auth'
 import { useHierarchy } from '../../lib/hierarchy-queries'
 import { formatDate, formatQty, todayInLagos } from '../../lib/format'
 import { useProducts, useStates } from '../../lib/queries'
-import { type ReportArea, type ReportName, type ReportParams, downloadReportCsv, useReport } from '../../lib/report-queries'
+import {
+  type ReportArea,
+  type ReportName,
+  type ReportParams,
+  type SalesView,
+  downloadReportCsv,
+  useReport,
+} from '../../lib/report-queries'
 import type { User } from '../../lib/types'
 
 const REPORTS: { name: ReportName; label: string; blurb: string; icon: typeof FileText; facilityOnly?: boolean }[] = [
-  { name: 'stock-status', label: 'Stock status', blurb: 'On hand, usable and expired stock against each product’s levels', icon: PackageSearch },
-  { name: 'reorder', label: 'Reorder', blurb: 'Consumption (AMC), months of stock and quantity to order', icon: ShoppingCart },
+  {
+    name: 'stock-status',
+    label: 'Stock status',
+    blurb: 'On hand, usable and expired stock against each product’s levels',
+    icon: PackageSearch,
+  },
+  {
+    name: 'reorder',
+    label: 'Reorder',
+    blurb: 'Consumption (AMC), months of stock and quantity to order',
+    icon: ShoppingCart,
+  },
   { name: 'expiry', label: 'Expiry', blurb: 'Batches expired or expiring soon, earliest first', icon: CalendarClock },
   {
     name: 'stock-movement',
@@ -20,7 +48,25 @@ const REPORTS: { name: ReportName; label: string; blurb: string; icon: typeof Fi
     blurb: 'Month or quarter end: opening, received, used, losses, closing, physical inventory and quantity required',
     icon: ArrowLeftRight,
   },
-  { name: 'stock-card', label: 'Stock Card', blurb: 'One facility’s entries for a period, as on the paper card', icon: ClipboardList, facilityOnly: true },
+  {
+    name: 'stock-card',
+    label: 'Stock Card',
+    blurb: 'One facility’s entries for a period, as on the paper card',
+    icon: ClipboardList,
+    facilityOnly: true,
+  },
+  {
+    name: 'sales',
+    label: 'Sales',
+    blurb: 'Point-of-sale takings, cost and profit by product, sale or day',
+    icon: Banknote,
+  },
+]
+
+const SALES_VIEWS: { value: SalesView; label: string }[] = [
+  { value: 'product', label: 'By product' },
+  { value: 'sale', label: 'Every sale' },
+  { value: 'day', label: 'By day' },
 ]
 
 const LEVELS = [
@@ -114,6 +160,7 @@ export function ReportsPage({ user }: { user: User }) {
   const [level, setLevel] = useState<(typeof LEVELS)[number]['value']>('')
   const [needsOrder, setNeedsOrder] = useState(false)
   const [withinDays, setWithinDays] = useState(90)
+  const [salesView, setSalesView] = useState<SalesView>('product')
   const [periodKind, setPeriodKind] = useState<'month' | 'quarter'>('month')
   const [month, setMonth] = useState(lastMonth())
   const [quarter, setQuarter] = useState(recentQuarters()[0])
@@ -137,12 +184,12 @@ export function ReportsPage({ user }: { user: User }) {
       : effectiveArea === 'unit'
         ? unitId
         : effectiveArea === 'state'
-        ? stateId
-        : effectiveArea === 'lga'
-          ? lgaId
-          : useStore && store
-            ? store.id
-            : facilityId
+          ? stateId
+          : effectiveArea === 'lga'
+            ? lgaId
+            : useStore && store
+              ? store.id
+              : facilityId
   const ready = effectiveArea === 'national' || id != null
 
   const params: ReportParams | null = ready
@@ -150,7 +197,8 @@ export function ReportsPage({ user }: { user: User }) {
         area: effectiveArea,
         id: id ?? undefined,
         product_id: productId || undefined,
-        ...(report === 'stock-card' ? { from: from || undefined, to: to || undefined } : {}),
+        ...(report === 'stock-card' || report === 'sales' ? { from: from || undefined, to: to || undefined } : {}),
+        ...(report === 'sales' ? { view: salesView } : {}),
         ...(report === 'stock-status' && level ? { level } : {}),
         ...(report === 'reorder' && needsOrder ? { needs_order: true } : {}),
         ...(report === 'expiry' ? { within_days: withinDays } : {}),
@@ -178,11 +226,17 @@ export function ReportsPage({ user }: { user: User }) {
     user.role !== 'state_officer' &&
     user.role !== 'lga_officer' &&
     user.scope !== 'facility'
-  const showLga = !tree && (effectiveArea === 'lga' || (effectiveArea === 'facility' && !useStore)) && user.role !== 'lga_officer' && user.scope !== 'facility'
+  const showLga =
+    !tree &&
+    (effectiveArea === 'lga' || (effectiveArea === 'facility' && !useStore)) &&
+    user.role !== 'lga_officer' &&
+    user.scope !== 'facility'
   const showFacility = !tree && effectiveArea === 'facility' && !useStore && user.scope !== 'facility'
   const showTreeFacility = tree && effectiveArea === 'facility' && !useStore && user.scope !== 'facility'
   const ownLevelDepth = hierarchy.data?.levels.find((l) => l.id === user.org_unit?.level.id)?.depth ?? -1
-  const lowerLevels = [...(hierarchy.data?.levels ?? [])].filter((l) => l.depth > ownLevelDepth).sort((a, b) => a.depth - b.depth)
+  const lowerLevels = [...(hierarchy.data?.levels ?? [])]
+    .filter((l) => l.depth > ownLevelDepth)
+    .sort((a, b) => a.depth - b.depth)
   const data = result.data
 
   return (
@@ -191,7 +245,7 @@ export function ReportsPage({ user }: { user: User }) {
         <div>
           <p className="eyebrow">Reports</p>
           <h1>Reports</h1>
-          <p className="muted">View, print or download stock reports for your area.</p>
+          <p className="muted">View, print or download stock and sales reports for your area.</p>
         </div>
       </header>
 
@@ -327,7 +381,11 @@ export function ReportsPage({ user }: { user: User }) {
           {showFacility && (
             <label>
               <span>Facility</span>
-              <select value={facilityId ?? ''} disabled={!lgaId} onChange={(e) => setFacilityId(e.target.value ? Number(e.target.value) : null)}>
+              <select
+                value={facilityId ?? ''}
+                disabled={!lgaId}
+                onChange={(e) => setFacilityId(e.target.value ? Number(e.target.value) : null)}
+              >
                 <option value="">{lgaId ? 'Choose…' : 'Choose an LGA first'}</option>
                 {facilities.data?.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -348,7 +406,19 @@ export function ReportsPage({ user }: { user: User }) {
               ))}
             </select>
           </label>
-          {report === 'stock-card' && (
+          {report === 'sales' && (
+            <label>
+              <span>Show</span>
+              <select value={salesView} onChange={(e) => setSalesView(e.target.value as SalesView)}>
+                {SALES_VIEWS.map((v) => (
+                  <option key={v.value} value={v.value}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {(report === 'stock-card' || report === 'sales') && (
             <>
               <label>
                 <span>From</span>
@@ -356,7 +426,13 @@ export function ReportsPage({ user }: { user: User }) {
               </label>
               <label>
                 <span>To</span>
-                <input type="date" value={to} min={from || undefined} max={todayInLagos()} onChange={(e) => setTo(e.target.value)} />
+                <input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  max={todayInLagos()}
+                  onChange={(e) => setTo(e.target.value)}
+                />
               </label>
             </>
           )}
@@ -390,7 +466,12 @@ export function ReportsPage({ user }: { user: User }) {
               {periodKind === 'month' ? (
                 <label>
                   <span>Month</span>
-                  <input type="month" value={month} max={todayInLagos().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+                  <input
+                    type="month"
+                    value={month}
+                    max={todayInLagos().slice(0, 7)}
+                    onChange={(e) => e.target.value && setMonth(e.target.value)}
+                  />
                 </label>
               ) : (
                 <label>
@@ -420,7 +501,12 @@ export function ReportsPage({ user }: { user: User }) {
           )}
         </div>
         <div className="head-actions" style={{ marginTop: '0.9rem' }}>
-          <button type="button" className="btn btn-ghost" disabled={!data || data.rows.length === 0} onClick={() => window.print()}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={!data || data.rows.length === 0}
+            onClick={() => window.print()}
+          >
             <Printer size={16} /> Print
           </button>
           <button type="button" className="btn btn-primary" disabled={!params || downloading} onClick={download}>
@@ -437,7 +523,8 @@ export function ReportsPage({ user }: { user: User }) {
       {!params ? (
         <div className="card page-state no-print" style={{ padding: '3rem 1rem' }}>
           <FileText size={28} aria-hidden />
-          Choose {effectiveArea === 'facility' ? 'a facility' : effectiveArea === 'lga' ? 'an LGA' : 'a state'} to run the report.
+          Choose {effectiveArea === 'facility' ? 'a facility' : effectiveArea === 'lga' ? 'an LGA' : 'a state'} to run
+          the report.
         </div>
       ) : result.isError ? (
         <ErrorState error={result.error} />
@@ -451,7 +538,8 @@ export function ReportsPage({ user }: { user: User }) {
                 <p className="eyebrow">{data.title} report</p>
                 <h2>{data.scope.name}</h2>
                 <p className="muted small">
-                  {describe(report, params, products.data)} · generated {new Date(data.generated_at).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}
+                  {describe(report, params, products.data)} · generated{' '}
+                  {new Date(data.generated_at).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}
                   {result.isFetching ? ' · updating…' : ''}
                 </p>
               </div>
@@ -461,13 +549,14 @@ export function ReportsPage({ user }: { user: User }) {
             </div>
             {data.truncated && (
               <p className="report-note no-print">
-                Showing the first {formatQty(data.rows.length)} rows. Download the CSV for all of them, or narrow the area or product.
+                Showing the first {formatQty(data.rows.length)} rows. Download the CSV for all of them, or narrow the
+                area or product.
               </p>
             )}
             {data.rows.length === 0 ? (
               <p className="empty">Nothing to report for these choices.</p>
             ) : (
-              <ReportTable columns={data.columns} rows={data.rows} />
+              <ReportTable columns={data.columns} rows={data.rows} totals={report === 'sales' && !data.truncated} />
             )}
           </section>
         )
@@ -479,7 +568,12 @@ export function ReportsPage({ user }: { user: User }) {
 /** The filters in words, for the report header (printed too). */
 function describe(report: ReportName, p: ReportParams, products?: { id: number; name: string }[]): string {
   const parts = [p.product_id ? (products?.find((x) => x.id === p.product_id)?.name ?? 'One product') : 'All products']
-  if (report === 'stock-card') parts.push(`${p.from ? formatDate(p.from) : 'start'} – ${p.to ? formatDate(p.to) : 'today'}`)
+  if (report === 'stock-card')
+    parts.push(`${p.from ? formatDate(p.from) : 'start'} – ${p.to ? formatDate(p.to) : 'today'}`)
+  if (report === 'sales') {
+    parts.push(SALES_VIEWS.find((v) => v.value === p.view)?.label.toLowerCase() ?? 'by product')
+    parts.push(`${p.from ? formatDate(p.from) : 'last 30 days'} – ${p.to ? formatDate(p.to) : 'today'}`)
+  }
   if (report === 'stock-status' && p.level) parts.push(LEVELS.find((l) => l.value === p.level)?.label ?? p.level)
   if (report === 'reorder' && p.needs_order) parts.push('needing an order')
   if (report === 'expiry') parts.push(`expired or expiring within ${p.within_days} days`)
@@ -489,7 +583,24 @@ function describe(report: ReportName, p: ReportParams, products?: { id: number; 
 
 type Cell = string | number | null | undefined
 
-function ReportTable({ columns, rows }: { columns: { key: string; label: string; type: string }[]; rows: Record<string, Cell>[] }) {
+/** Columns a totals row doesn't add up: rates and counts of distinct things. */
+const NOT_SUMMED = new Set(['margin', 'sales'])
+
+function ReportTable({
+  columns,
+  rows,
+  totals = false,
+}: {
+  columns: { key: string; label: string; type: string }[]
+  rows: Record<string, Cell>[]
+  /** Add a totals row (sales): number columns summed over the rows that aren't voided. */
+  totals?: boolean
+}) {
+  const counted = rows.filter((r) => r.status !== 'Voided')
+  const sum = (key: string) => {
+    const values = counted.map((r) => r[key]).filter((v): v is number => typeof v === 'number')
+    return values.length ? values.reduce((a, b) => a + b, 0) : null
+  }
   const show = (type: string, v: Cell) => {
     if (v === null || v === undefined || v === '') return '—'
     if (type === 'number' && typeof v === 'number') return v.toLocaleString('en-NG', { maximumFractionDigits: 2 })
@@ -514,14 +625,16 @@ function ReportTable({ columns, rows }: { columns: { key: string; label: string;
             <tr
               key={i}
               className={
-                r.type === 'Opening balance'
-                  ? 'report-opening'
-                  : r.type === 'Physical inventory'
-                    ? 'row-count'
-                    : // Stock movement: the count disagrees with the closing stock.
-                      typeof r.difference === 'number' && r.difference !== 0
-                      ? 'row-critical'
-                      : undefined
+                r.status === 'Voided'
+                  ? 'report-voided'
+                  : r.type === 'Opening balance'
+                    ? 'report-opening'
+                    : r.type === 'Physical inventory'
+                      ? 'row-count'
+                      : // Stock movement: the count disagrees with the closing stock.
+                        typeof r.difference === 'number' && r.difference !== 0
+                        ? 'row-critical'
+                        : undefined
               }
             >
               {columns.map((c) => (
@@ -532,6 +645,23 @@ function ReportTable({ columns, rows }: { columns: { key: string; label: string;
             </tr>
           ))}
         </tbody>
+        {totals && rows.length > 1 && (
+          <tfoot>
+            <tr className="report-totals">
+              {columns.map((c, i) => (
+                <td key={c.key} className={c.type === 'number' ? 'num' : undefined}>
+                  {i === 0
+                    ? 'Total'
+                    : c.type === 'number' && !NOT_SUMMED.has(c.key)
+                      ? show('number', sum(c.key))
+                      : c.key === 'sales' && columns.some((x) => x.key === 'date')
+                        ? show('number', sum(c.key))
+                        : ''}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   )

@@ -514,7 +514,7 @@ officers keeping the store asked; on fulfilment or decline, whoever keeps the re
   `GET /facilities/{store id}/stock-activity`.
 
 ## Reports
-`GET /reports/{report}` with `report` = `stock-card` | `stock-status` | `reorder` | `expiry` | `stock-movement`. Display-only
+`GET /reports/{report}` with `report` = `stock-card` | `stock-status` | `reorder` | `expiry` | `stock-movement` | `sales`. Display-only
 | `stock-movement` | `period` (required: `YYYY-MM` or `YYYY-Q1`…`Q4`) | Sheet2 of the client's E-Stock Cards template, one per facility + product with entries up to the period end: opening stock (balance at the period start; "Opening from" says whether that was the physical inventory taken at the end of the last period or the uncounted system balance), received (receipts + transfers in), used (issues + transfers out), losses / adj. (signed, + adds stock; physical-inventory differences excluded), closing = opening + received − used ± losses / adj., physical inventory (the balance after the period's last entry when that is a physical inventory, else null), difference = physical − closing, AMC (as at the period end, same rule as reorder suggestions), quantity to order = max stock (AMC × `INVENTORY_MAX_MONTHS_OF_STOCK`, or the max level without AMC), quantity required = max − (physical inventory, else closing), comments. |
 reads, like the dashboards; nothing is written back.
 
@@ -536,6 +536,7 @@ reads, like the dashboards; nothing is written back.
 | `stock-status` | `level?` (`stock_out` / `low_stock` / `reorder` / `ok`) | One per facility + product: on hand, usable, expired, expiring soon, level ("At / below EOP", "Below min"…), the min / EOP / max it was judged against (AMC-based or fixed), last entry (`facility_product_status`). |
 | `reorder` | `needs_order?` (only rows with a quantity to order) | One per facility + product: usable, AMC (latest `amc_snapshots` row, or the entered starting AMC under the same rule as reorder suggestions), months of stock, max stock, basis, quantity to order — the reorder-suggestions arithmetic. |
 | `expiry` | `within_days?` (0–730, default `INVENTORY_EXPIRING_SOON_DAYS`) | One per batch on hand that has expired or expires within the window, earliest first: batch, expiry, days left, status, quantity (`stock_balances`). |
+| `sales` | `view?` (`product` default \| `sale` \| `day`), `from?`, `to?` (Y-m-d, Lagos; default the last 30 days) | Point-of-sale takings and profit, same arithmetic as the sales dashboard (discount spread over lines by value; profit only from lines with a known cost). `product`: one per facility + product, completed sales, most takings first — sold, unit, sales, takings, cost, profit, margin %, sold without a cost. `sale`: one per sale in order made, voided ones included and marked — date, time, sale no., customer, paid by, items, subtotal, discount, total, cost and profit (only when every line has a cost), status, sold by; `product_id` / `category` keep sales with such a line. `day`: one per facility + Lagos day, completed sales — sales, items, takings, discounts, cash / card / transfer, cost, profit. |
 
 ## Bulk imports (CSV)
 Many rows at once, each through the same validation, authorization and service as the matching

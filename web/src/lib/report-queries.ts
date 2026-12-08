@@ -8,7 +8,7 @@ export type ReportResult = NonNullable<
   paths['/reports/{report}']['get']['responses'][200]['content']['application/json']
 >['data']
 
-export type ReportName = 'stock-card' | 'stock-status' | 'reorder' | 'expiry' | 'stock-movement'
+export type ReportName = 'stock-card' | 'stock-status' | 'reorder' | 'expiry' | 'stock-movement' | 'sales'
 export type ReportArea = 'facility' | 'lga' | 'state' | 'unit' | 'national'
 
 export interface ReportParams {
@@ -16,7 +16,7 @@ export interface ReportParams {
   id?: number
   product_id?: number
   category?: string
-  // stock-card
+  // stock-card, sales
   from?: string
   to?: string
   // stock-status
@@ -27,14 +27,17 @@ export interface ReportParams {
   within_days?: number
   // stock-movement: YYYY-MM or YYYY-Q1…Q4
   period?: string
+  // sales: one row per facility + product (default), per sale, or per facility + day
+  view?: SalesView
 }
+
+export type SalesView = 'product' | 'sale' | 'day'
 
 /** Drop unset filters so the URL (and the query key) only carries what was chosen. */
 function query(params: ReportParams): Record<string, string | number | boolean> {
-  return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== false)) as Record<
-    string,
-    string | number | boolean
-  >
+  return Object.fromEntries(
+    Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== false),
+  ) as Record<string, string | number | boolean>
 }
 
 /**
@@ -46,7 +49,10 @@ async function fetchReport(report: ReportName, params: Record<string, string | n
   const base = import.meta.env.VITE_API_URL ?? '/api/v1'
   const qs = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))
   const res = await fetch(`${base}/reports/${report}?${qs}`, {
-    headers: { Accept: params.format === 'csv' ? 'text/csv' : 'application/json', Authorization: `Bearer ${useAuthStore.getState().token}` },
+    headers: {
+      Accept: params.format === 'csv' ? 'text/csv' : 'application/json',
+      Authorization: `Bearer ${useAuthStore.getState().token}`,
+    },
   })
   if (res.status === 401) useAuthStore.getState().clear('expired')
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))

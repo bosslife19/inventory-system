@@ -22,7 +22,14 @@ const REPORTS: { value: ReportName; label: string; hint: string }[] = [
   { value: 'stock-movement', label: 'Stock movement', hint: 'Month or quarter end: opening, received, used, closing' },
   { value: 'reorder', label: 'Reorder', hint: 'AMC, months of stock and quantity to order' },
   { value: 'expiry', label: 'Expiry', hint: 'Batches expired or expiring soon' },
+  { value: 'sales', label: 'Sales', hint: 'Point-of-sale takings, cost and profit' },
 ];
+
+const SALES_VIEWS = [
+  { value: 'product', label: 'By product' },
+  { value: 'sale', label: 'Every sale' },
+  { value: 'day', label: 'By day' },
+] as const;
 
 const LEVELS = [
   { value: '', label: 'All' },
@@ -54,7 +61,7 @@ type Row = ReportResult['rows'][number];
 type Column = ReportResult['columns'][number];
 
 /** Columns shown as the card's title and subtitle rather than in its grid. */
-const HEADING_KEYS = ['product', 'sku', 'unit', 'state', 'lga', 'facility'];
+const HEADING_KEYS = ['product', 'sale_no', 'sku', 'unit', 'state', 'lga', 'facility'];
 
 /**
  * Read-only reports, for this facility / store or (officers) their whole area.
@@ -73,6 +80,8 @@ export default function Reports() {
   const [period, setPeriod] = useState(periods[0].value);
   const [level, setLevel] = useState('');
   const [withinDays, setWithinDays] = useState(90);
+  const [salesView, setSalesView] = useState<(typeof SALES_VIEWS)[number]['value']>('product');
+  const [salesDays, setSalesDays] = useState(30);
   const [search, setSearch] = useState('');
 
   const area =
@@ -85,12 +94,13 @@ export default function Reports() {
     ...(report === 'stock-status' ? { level: level || undefined } : {}),
     ...(report === 'reorder' ? { needs_order: true } : {}),
     ...(report === 'expiry' ? { within_days: withinDays } : {}),
+    ...(report === 'sales' ? { view: salesView, from: todayInLagos(-(salesDays - 1)), to: todayInLagos() } : {}),
   };
   const result = useReport(report, params);
   const data = result.data;
   const q = search.trim().toLowerCase();
   const rows = (data?.rows ?? []).filter(
-    (r) => !q || [r.product, r.sku, r.facility].some((v) => typeof v === 'string' && v.toLowerCase().includes(q)),
+    (r) => !q || [r.product, r.sku, r.facility, r.sale_no, r.customer].some((v) => typeof v === 'string' && v.toLowerCase().includes(q)),
   );
 
   return (
@@ -140,6 +150,16 @@ export default function Reports() {
                   ))}
                 </ChipRow>
               )}
+              {report === 'sales' && (
+                <>
+                  <Segmented options={SALES_VIEWS.map((v) => ({ value: v.value, label: v.label }))} value={salesView} onChange={setSalesView} />
+                  <ChipRow>
+                    {[7, 30, 90].map((d) => (
+                      <Chip key={d} label={`Last ${d} days`} selected={d === salesDays} onPress={() => setSalesDays(d)} />
+                    ))}
+                  </ChipRow>
+                </>
+              )}
               <TextField icon={Search} value={search} onChangeText={setSearch} placeholder="Filter by product or facility…" />
               {data && (
                 <Text variant="caption" tone="muted">
@@ -184,16 +204,20 @@ function show(value: Row[string], type: Column['type']): string {
 /** One report row as a card: product and place on top, figures in a grid, notes underneath. */
 function RowCard({ row, columns }: { row: Row; columns: Column[] }) {
   const c = useTheme();
-  const figures = columns.filter((col) => !HEADING_KEYS.includes(col.key) && col.type !== 'text');
+  // A day is already headed by its date.
+  const dated = row.product == null && row.sale_no == null;
+  const figures = columns.filter((col) => !HEADING_KEYS.includes(col.key) && col.type !== 'text' && !(dated && col.key === 'date'));
   const notes = columns.filter((col) => !HEADING_KEYS.includes(col.key) && col.type === 'text' && row[col.key]);
   const place = [row.facility, row.lga].filter(Boolean).join(' · ');
+  // Sales report: a sale is headed by its number, a day by its date.
+  const title = row.product ?? row.sale_no ?? (typeof row.date === 'string' ? formatDate(row.date) : null);
   // A count that disagrees with the card, or nothing usable left.
   const flagged = (typeof row.difference === 'number' && row.difference !== 0) || row.level === 'Stock-out' || row.status === 'Expired';
 
   return (
     <Card style={[{ gap: Spacing.three }, flagged && { borderColor: c.critical, backgroundColor: c.criticalSoft }]}>
       <View style={{ gap: 2 }}>
-        <Text variant="label">{show(row.product, 'text')}</Text>
+        <Text variant="label">{show(title, 'text')}</Text>
         <Text variant="caption" tone="muted">
           {[row.sku, row.unit, place].filter(Boolean).join(' · ')}
         </Text>

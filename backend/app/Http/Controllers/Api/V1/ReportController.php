@@ -8,6 +8,7 @@ use App\Reports\ExpiryReport;
 use App\Reports\ReorderReport;
 use App\Reports\Report;
 use App\Reports\ReportScope;
+use App\Reports\SalesReport;
 use App\Reports\StockCardReport;
 use App\Reports\StockMovementReport;
 use App\Reports\StockStatusReport;
@@ -34,12 +35,13 @@ class ReportController extends Controller
         'reorder' => ReorderReport::class,
         'expiry' => ExpiryReport::class,
         'stock-movement' => StockMovementReport::class,
+        'sales' => SalesReport::class,
     ];
 
     /**
      * Run a report.
      *
-     * @param  'stock-card'|'stock-status'|'reorder'|'expiry'|'stock-movement'  $report
+     * @param  'stock-card'|'stock-status'|'reorder'|'expiry'|'stock-movement'|'sales'  $report
      */
     public function show(Request $request, string $report, HierarchyScope $hierarchy): JsonResponse|StreamedResponse
     {
@@ -68,6 +70,7 @@ class ReportController extends Controller
             throw ValidationException::withMessages(['area' => "The {$definition->title()} report is for one facility."]);
         }
 
+        $definition->configure($filters);
         $scope = ReportScope::resolve($hierarchy, $filters['area'], isset($filters['id']) ? (int) $filters['id'] : null);
         $columns = $definition->columns($scope);
         $rows = function () use ($definition, $scope, $filters) {

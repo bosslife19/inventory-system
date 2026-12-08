@@ -2278,6 +2278,15 @@ a.cell-title:hover {
   font-style: italic;
   background: var(--surface-2);
 }
+.report-voided td {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.report-totals td {
+  font-weight: 700;
+  background: var(--surface-2);
+  border-top: 2px solid var(--border-strong);
+}
 
 /* Printing a report: just the sheet, black on white, on as many pages as it takes. */
 @media print {

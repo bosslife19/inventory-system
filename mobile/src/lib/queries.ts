@@ -232,7 +232,7 @@ export function useRejectDelivery() {
   });
 }
 
-export type ReportName = 'stock-status' | 'stock-movement' | 'reorder' | 'expiry';
+export type ReportName = 'stock-status' | 'stock-movement' | 'reorder' | 'expiry' | 'sales';
 
 /** A report as JSON (GET /reports/{report}); `params` carries area / id and the report's own filters. */
 export function useReport(report: ReportName, params: Record<string, string | number | boolean | undefined>) {

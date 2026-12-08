@@ -20,6 +20,14 @@ abstract class Report
         return [];
     }
 
+    /**
+     * Take the validated query before columns() and query() run — for a
+     * report whose columns depend on it (e.g. the sales report's view).
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function configure(array $filters): void {}
+
     /** Reports that only make sense for one facility (the Stock Card). */
     public function facilityOnly(): bool
     {

@@ -189,7 +189,7 @@ Route::prefix('v1')->group(function () {
         Route::get('units/{orgUnit}/sales-dashboard', [SalesDashboardController::class, 'unit']);
 
         Route::get('reports/{report}', [ReportController::class, 'show'])
-            ->whereIn('report', ['stock-card', 'stock-status', 'reorder', 'expiry', 'stock-movement']);
+            ->whereIn('report', ['stock-card', 'stock-status', 'reorder', 'expiry', 'stock-movement', 'sales']);
 
         Route::get('audit-events', [AuditEventController::class, 'index']);
 
