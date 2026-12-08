@@ -32,10 +32,10 @@ import { MaxContentWidth, Radius, Spacing, TabBarInset } from '@/constants/theme
 import { useTheme } from '@/hooks/use-theme';
 import { API_URL } from '@/lib/config';
 import { confirm } from '@/lib/confirm';
-import { ROLE_LABEL, initials, timeAgo } from '@/lib/format';
+import { initials, roleLabel, timeAgo } from '@/lib/format';
 import { describe, removeItem, retryItem, useOutbox } from '@/lib/offlineQueue';
 import { useFacility, useNotifications, useSupportUnread } from '@/lib/queries';
-import { isAreaUser, manageableRoles } from '@/lib/roles';
+import { can, isAreaUser } from '@/lib/roles';
 import { useSession, useUser } from '@/lib/session';
 import { requestSync, useSyncState } from '@/lib/sync';
 
@@ -79,7 +79,7 @@ export default function Account() {
               {user.email}
             </Text>
             <View style={{ marginTop: 4 }}>
-              <Badge label={ROLE_LABEL[user.role]} tone="notice" dot={false} />
+              <Badge label={roleLabel(user)} tone="notice" dot={false} />
             </View>
           </View>
         </Card>
@@ -232,7 +232,6 @@ function Tools() {
   const c = useTheme();
   const user = useUser();
   const unread = useNotifications().data?.meta.unread_count ?? 0;
-  const manages = manageableRoles(user).length > 0;
 
   return (
     <View style={{ gap: Spacing.three }}>
@@ -244,13 +243,17 @@ function Tools() {
         tone={unread > 0 ? 'warning' : undefined}
         onPress={() => router.push('/notifications')}
       />
-      <ToolRow icon={FileText} title="Reports" hint="Stock status, movement, reorder and expiry for your area" onPress={() => router.push('/reports')} />
-      <ToolRow icon={ListChecks} title="Activity log" hint="Who recorded, confirmed or changed what" onPress={() => router.push('/activity')} />
-      {manages && <ToolRow icon={UserCog} title="Accounts" hint="Add people, reset passwords, deactivate" onPress={() => router.push('/accounts')} />}
+      {can(user, 'view_reports') && (
+        <ToolRow icon={FileText} title="Reports" hint="Stock status, movement, reorder and expiry for your area" onPress={() => router.push('/reports')} />
+      )}
+      {can(user, 'view_audit_log') && (
+        <ToolRow icon={ListChecks} title="Activity log" hint="Who recorded, confirmed or changed what" onPress={() => router.push('/activity')} />
+      )}
+      {can(user, 'manage_users') && <ToolRow icon={UserCog} title="Accounts" hint="Add people, reset passwords, deactivate" onPress={() => router.push('/accounts')} />}
       <View style={[styles.webNote, { backgroundColor: c.surface2 }]}>
         <Monitor size={16} color={c.muted} />
         <Text variant="caption" tone="muted" style={{ flex: 1 }}>
-          Products, stock levels, CSV imports{user.role === 'admin' ? ', facilities and billing' : ''} are on the web dashboard.
+          Products, stock levels, CSV imports{can(user, 'manage_facilities') ? ', facilities' : ''}{can(user, 'manage_billing') ? ' and billing' : ''} are on the web dashboard.
         </Text>
       </View>
     </View>

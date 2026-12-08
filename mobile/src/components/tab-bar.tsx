@@ -7,7 +7,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAlerts, useSupportUnread } from '@/lib/queries';
-import { isAreaUser } from '@/lib/roles';
+import { can, isAreaUser } from '@/lib/roles';
 import { useUser } from '@/lib/session';
 
 import { Text } from './ui/text';
@@ -55,7 +55,7 @@ export function TabBar({ state, navigation, insets }: BottomTabBarProps) {
   const countFor = (name: string) => (name === 'alerts' ? open : name === 'account' ? supportReplies : 0);
   const TABS = !isAreaUser(user) ? FACILITY_TABS : user.store ? OFFICER_TABS : ADMIN_TABS;
   // The record button records where this user keeps a Stock Card.
-  const canRecord = TABS !== ADMIN_TABS;
+  const canRecord = TABS !== ADMIN_TABS && can(user, 'record_stock');
   const routes = state.routes.filter((r) => r.name in TABS).sort((a, b) => Object.keys(TABS).indexOf(a.name) - Object.keys(TABS).indexOf(b.name));
   const half = canRecord ? Math.ceil(routes.length / 2) : routes.length;
 

@@ -8,5 +8,5 @@ import { Spacing } from '@/constants/theme';
 export default function AreaScreen() {
   const insets = useSafeAreaInsets();
   const { level, id } = useLocalSearchParams<{ level: string; id: string }>();
-  return <AreaDashboard key={`${level}-${id}`} level={level === 'state' ? 'state' : 'lga'} id={Number(id)} back bottomInset={insets.bottom + Spacing.eight} />;
+  return <AreaDashboard key={`${level}-${id}`} level={level === 'state' || level === 'unit' ? level : 'lga'} id={Number(id)} back bottomInset={insets.bottom + Spacing.eight} />;
 }

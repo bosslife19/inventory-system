@@ -9,11 +9,11 @@ import { RollupView } from '@/components/rollup';
 import { EmptyState, Loading } from '@/components/ui/misc';
 import { useTheme } from '@/hooks/use-theme';
 import { isNetworkError } from '@/lib/api';
-import { useAreaActivity, useFederalSummary, useLgaSummary, useStateSummary } from '@/lib/queries';
+import { useAreaActivity, useFederalSummary, useLgaSummary, useStateSummary, useUnitActivity, useUnitSummary } from '@/lib/queries';
 import { useUser } from '@/lib/session';
 import type { RollupSummary, StockActivity } from '@/lib/types';
 
-export type AreaLevel = 'lga' | 'state' | 'national';
+export type AreaLevel = 'lga' | 'state' | 'national' | 'unit';
 
 interface Props {
   level: AreaLevel;
@@ -28,6 +28,7 @@ interface Props {
 export function AreaDashboard(props: Props) {
   if (props.level === 'lga') return <Lga {...props} id={props.id!} />;
   if (props.level === 'state') return <State {...props} id={props.id!} />;
+  if (props.level === 'unit') return <Unit {...props} id={props.id!} />;
   return <Federal {...props} />;
 }
 
@@ -65,6 +66,27 @@ function State({ id, back, bottomInset }: Props & { id: number }) {
       subtitle="Every LGA in the state · live rollup"
       store={s?.node.store}
       childNoun="LGAs"
+    />
+  );
+}
+
+/** A unit of the organization's own hierarchy: the units below it, then the outlets on it. */
+function Unit({ id, back, bottomInset }: Props & { id: number }) {
+  const summary = useUnitSummary(id);
+  const activity = useUnitActivity(id);
+  const s = summary.data;
+  const merged = s ? { ...summary, data: { ...s, children: [...s.children, ...s.outlets] } } : summary;
+  return (
+    <Dashboard
+      query={merged as unknown as UseQueryResult<RollupSummary>}
+      activity={activity}
+      back={back}
+      bottomInset={bottomInset}
+      eyebrow={s ? `${s.node.level_name} overview` : 'Overview'}
+      title={s?.node.name ?? ''}
+      subtitle={s?.node.parent ? `In ${s.node.parent.name} · live rollup` : 'Live rollup'}
+      store={s?.node.store}
+      childNoun="Units"
     />
   );
 }

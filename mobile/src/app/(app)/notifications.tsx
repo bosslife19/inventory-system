@@ -10,7 +10,7 @@ import { Text } from '@/components/ui/text';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isNetworkError } from '@/lib/api';
-import { ROLE_LABEL, timeAgo } from '@/lib/format';
+import { roleLabel, timeAgo } from '@/lib/format';
 import { useMarkNotificationsRead, useNotifications } from '@/lib/queries';
 import { useUser } from '@/lib/session';
 
@@ -37,7 +37,7 @@ export default function Notifications() {
           <View style={{ gap: Spacing.four, marginBottom: Spacing.four }}>
             <PageHeader
               back
-              eyebrow={ROLE_LABEL[user.role]}
+              eyebrow={roleLabel(user)}
               title="Notifications"
               subtitle={`A daily digest of new stock alerts in your area${user.store ? ', and alerts at your store' : ''}.`}
             />

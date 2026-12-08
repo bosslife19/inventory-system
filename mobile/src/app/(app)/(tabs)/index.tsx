@@ -51,6 +51,7 @@ import { requestSync } from '@/lib/sync';
 import type { StockLevel } from '@/lib/types';
 import { BrandStrip } from '@/components/brand';
 import { usePaidAction } from '@/lib/plan';
+import { can } from '@/lib/roles';
 
 /** Facility staff's home, or an officer's store. Admins keep no Stock Card: their home is the Overview tab. */
 export default function Home() {
@@ -144,6 +145,7 @@ function FacilityHome() {
         </View>
 
         <View style={styles.actions}>
+          {can(user, 'capture_deliveries') && (
           <Card onPress={scanning(() => router.push('/deliveries/scan'))} style={styles.action}>
             <IconChip icon={ScanLine} tone="ink" size={42} />
             <View style={{ flex: 1 }}>
@@ -153,6 +155,8 @@ function FacilityHome() {
               </Text>
             </View>
           </Card>
+          )}
+          {can(user, 'record_stock') && (
           <Card onPress={() => router.push('/record')} style={styles.action}>
             <IconChip icon={Plus} size={42} />
             <View style={{ flex: 1 }}>
@@ -162,9 +166,10 @@ function FacilityHome() {
               </Text>
             </View>
           </Card>
+          )}
         </View>
 
-        {!isStore && (
+        {!isStore && can(user, 'sell') && (
           <Card onPress={() => router.push('/sales')} style={styles.banner}>
             <IconChip icon={ShoppingCart} tone="ok" size={38} />
             <View style={{ flex: 1 }}>
@@ -178,6 +183,7 @@ function FacilityHome() {
 
         {isStore && (
           <>
+            {can(user, 'fulfil_reorders') && (
             <Card onPress={() => router.push('/incoming')} style={[styles.banner, toAnswer > 0 && { borderColor: c.warning }]}>
               <IconChip icon={Inbox} tone={toAnswer > 0 ? 'warning' : 'primary'} size={38} />
               <View style={{ flex: 1 }}>
@@ -187,6 +193,8 @@ function FacilityHome() {
                 </Text>
               </View>
             </Card>
+            )}
+            {can(user, 'dispatch') && (
             <Card onPress={supplyChain(() => router.push('/dispatch'))} style={styles.banner}>
               <IconChip icon={Truck} tone="ink" size={38} />
               <View style={{ flex: 1 }}>
@@ -196,6 +204,7 @@ function FacilityHome() {
                 </Text>
               </View>
             </Card>
+            )}
           </>
         )}
 
@@ -236,7 +245,7 @@ function FacilityHome() {
           </View>
         </Card>
 
-        {!isNational && (
+        {!isNational && can(user, 'request_reorders') && (
           <Card onPress={() => router.push('/requests')} style={styles.banner}>
             <IconChip icon={ShoppingCart} size={38} />
             <View style={{ flex: 1 }}>
@@ -251,6 +260,7 @@ function FacilityHome() {
         )}
 
         <View style={styles.actions}>
+          {can(user, 'view_reports') && (
           <Card onPress={() => router.push('/reports')} style={styles.action}>
             <IconChip icon={FileText} size={38} />
             <View style={{ flex: 1 }}>
@@ -260,6 +270,7 @@ function FacilityHome() {
               </Text>
             </View>
           </Card>
+          )}
           {isStore && (
             <Card onPress={() => router.push('/notifications')} style={styles.action}>
               <IconChip icon={BellRing} tone={unread > 0 ? 'warning' : 'primary'} size={38} />
@@ -273,6 +284,7 @@ function FacilityHome() {
           )}
         </View>
 
+        {can(user, 'set_levels') && (
         <Card onPress={() => router.push('/amc')} style={styles.banner}>
           <IconChip icon={Gauge} tone="ink" size={38} />
           <View style={{ flex: 1 }}>
@@ -282,6 +294,7 @@ function FacilityHome() {
             </Text>
           </View>
         </Card>
+        )}
 
         {failed > 0 && (
           <Card onPress={() => router.push('/account')} style={[styles.banner, { backgroundColor: c.warningSoft, borderColor: c.warningSoft }]}>

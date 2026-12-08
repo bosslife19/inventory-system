@@ -17,11 +17,11 @@ import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isNetworkError } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
-import { ROLE_LABEL } from '@/lib/format';
-import { useResetPassword, useUpdateUser, useUsers } from '@/lib/queries';
-import { manageableRoles } from '@/lib/roles';
+import { roleLabel } from '@/lib/format';
+import { useHierarchy, useResetPassword, useUpdateUser, useUsers } from '@/lib/queries';
+import { rolesManagedBy } from '@/lib/roles';
 import { useUser } from '@/lib/session';
-import type { User, UserRole } from '@/lib/types';
+import type { User } from '@/lib/types';
 
 /**
  * The accounts this user manages (admins: everyone; officers: the level
@@ -32,13 +32,13 @@ export default function Accounts() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const me = useUser();
-  const roles = manageableRoles(me);
+  const roles = rolesManagedBy(me, useHierarchy().data?.roles ?? []);
   const [draft, setDraft] = useState('');
   const [q, setQ] = useState('');
-  const [role, setRole] = useState<UserRole | 'all'>('all');
+  const [roleId, setRoleId] = useState<number | 'all'>('all');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
   const [open, setOpen] = useState<number | null>(null);
-  const users = useUsers({ q, role: role === 'all' ? undefined : role, is_active: status === 'active' });
+  const users = useUsers({ q, role_id: roleId === 'all' ? undefined : roleId, is_active: status === 'active' });
   const rows = users.data?.data ?? [];
 
   return (
@@ -55,7 +55,7 @@ export default function Accounts() {
               back
               eyebrow="Administration"
               title="Accounts"
-              subtitle={me.role === 'admin' ? 'Every account in your organization.' : `${roles.map((r) => ROLE_LABEL[r]).join(', ')} accounts in your area.`}
+              subtitle={me.role === 'admin' ? 'Every account in your organization.' : roles.length ? `${roles.map((r) => r.name).join(', ')} accounts in your area.` : 'Accounts in your area.'}
               right={<Button label="Add" icon={UserPlus} size="sm" onPress={() => router.push('/accounts/new')} />}
             />
             <View style={[styles.pad, { gap: Spacing.three }]}>
@@ -81,9 +81,9 @@ export default function Accounts() {
             </View>
             {roles.length > 1 && (
               <ChipRow>
-                <Chip label="All roles" selected={role === 'all'} onPress={() => setRole('all')} />
+                <Chip label="All roles" selected={roleId === 'all'} onPress={() => setRoleId('all')} />
                 {roles.map((r) => (
-                  <Chip key={r} label={ROLE_LABEL[r]} selected={role === r} onPress={() => setRole(r)} />
+                  <Chip key={r.id} label={r.name} selected={roleId === r.id} onPress={() => setRoleId(r.id)} />
                 ))}
               </ChipRow>
             )}
@@ -103,7 +103,7 @@ export default function Accounts() {
           ) : users.isError ? (
             <EmptyState icon={UserRound} title="Can't load accounts" body={users.error.message} />
           ) : (
-            <EmptyState icon={UserRound} title="No accounts" body={q || role !== 'all' ? 'Try another search or role.' : status === 'active' ? 'Add the first one with the Add button.' : 'Nobody has been deactivated.'} />
+            <EmptyState icon={UserRound} title="No accounts" body={q || roleId !== 'all' ? 'Try another search or role.' : status === 'active' ? 'Add the first one with the Add button.' : 'Nobody has been deactivated.'} />
           )
         }
       />
@@ -135,7 +135,7 @@ function AccountCard({ user: u, open, onToggle }: { user: User; open: boolean; o
   }
 
   return (
-    <Card onPress={onToggle} style={{ gap: Spacing.two }} accessibilityLabel={`${u.name}, ${ROLE_LABEL[u.role]}`}>
+    <Card onPress={onToggle} style={{ gap: Spacing.two }} accessibilityLabel={`${u.name}, ${roleLabel(u)}`}>
       <View style={styles.row}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="label">{u.name}</Text>
@@ -143,7 +143,7 @@ function AccountCard({ user: u, open, onToggle }: { user: User; open: boolean; o
             {u.email}
           </Text>
         </View>
-        <Badge label={ROLE_LABEL[u.role]} tone="notice" dot={false} />
+        <Badge label={roleLabel(u)} tone="notice" dot={false} />
       </View>
       <Text variant="caption" tone="secondary" numberOfLines={1}>
         {u.node.path.join(' › ')}

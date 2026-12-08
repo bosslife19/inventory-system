@@ -67,6 +67,11 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   staff: 'Staff',
 };
 
+/** What to call someone's role: the organization's own role name, else the default label. */
+export function roleLabel(user: { role: UserRole; role_name?: string | null }): string {
+  return user.role_name ?? ROLE_LABEL[user.role];
+}
+
 /** Today in Nigeria, YYYY-MM-DD — the backend's business timezone. */
 export function todayInLagos(offsetDays = 0): string {
   const d = new Date(Date.now() + offsetDays * 86_400_000);

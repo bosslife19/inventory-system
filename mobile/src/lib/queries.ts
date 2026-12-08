@@ -333,7 +333,7 @@ export function useAuditEvents(filters: { category?: AuditCategory; q?: string }
 
 // ---------------------------------------------------------------- accounts (needs a connection)
 
-export function useUsers(filters: { q?: string; role?: UserRole; is_active?: boolean }) {
+export function useUsers(filters: { q?: string; role?: UserRole; role_id?: number; is_active?: boolean }) {
   return useQuery({
     queryKey: ['users', filters],
     queryFn: () =>
@@ -495,5 +495,51 @@ export function useVoidSale() {
     mutationFn: async ({ id, reason }: { id: number; reason: string }) =>
       (await unwrap(api.POST('/sales/{sale}/void', { params: { path: { sale: id } }, body: { reason } }))).data,
     onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+
+/** Levels, roles and permissions of the organization's hierarchy. */
+export function useHierarchy() {
+  return useQuery({
+    queryKey: ['hierarchy'],
+    queryFn: async () => (await unwrap(api.GET('/hierarchy'))).data,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Units in the caller's area: a level's units, narrowed by name. */
+export function useUnits(filters: { org_level_id?: number; q?: string; parent_id?: number }, enabled = true) {
+  return useQuery({
+    queryKey: ['units', filters],
+    queryFn: async () => (await unwrap(api.GET('/units', { params: { query: filters } }))).data,
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Facilities (outlets) in the caller's area, narrowed by name. */
+export function useFacilitySearch(q: string, enabled = true) {
+  return useQuery({
+    queryKey: ['facility-search', q],
+    queryFn: async () => (await unwrap(api.GET('/facilities', { params: { query: { q: q || undefined } } }))).data,
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Any unit's rollup: the units below it, and the outlets on it. */
+export function useUnitSummary(unitId: number) {
+  return useQuery({
+    queryKey: ['stock-summary', 'unit', unitId],
+    queryFn: async () => (await unwrap(api.GET('/units/{orgUnit}/stock-summary', { params: { path: { orgUnit: unitId } } }))).data,
+    refetchInterval: ROLLUP_REFRESH,
+  });
+}
+
+export function useUnitActivity(unitId: number) {
+  return useQuery({
+    queryKey: ['stock-activity', 'unit', unitId],
+    queryFn: async () =>
+      (await unwrap(api.GET('/units/{orgUnit}/stock-activity', { params: { path: { orgUnit: unitId } } }))).data as unknown as StockActivity,
   });
 }

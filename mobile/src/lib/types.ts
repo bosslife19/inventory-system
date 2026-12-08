@@ -76,3 +76,10 @@ export type NewSale = Schemas['StoreSaleRequest'];
 export type PaymentMethod = Schemas['PaymentMethod'];
 export type SaleItemOption = Json<'/facilities/{facility}/sale-items'>['data'][number];
 export type SalesSummary = Json<'/facilities/{facility}/sales-summary'>['data'];
+
+// The organization's own hierarchy (docs/API_CONTRACT.md: Hierarchy and roles)
+export type Hierarchy = Json<'/hierarchy'>['data'];
+export type Role = Schemas['RoleResource'];
+export type OrgUnit = Schemas['OrgUnitResource'];
+export type Permission = NonNullable<Schemas['SaveRoleRequest']['permissions']>[number];
+export type UnitSummary = Json<'/units/{orgUnit}/stock-summary'>['data'];
