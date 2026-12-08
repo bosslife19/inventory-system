@@ -3,12 +3,14 @@ import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { facilityStatusSlices } from '../../lib/chart-theme'
 import { formatDate } from '../../lib/format'
+import type { SalesScope } from '../../lib/pos-queries'
 import type { AreaStockSummary, FacilityStockSummary, RollupSummary, StockActivity } from '../../lib/types'
 import { ActivityChart } from '../charts/ActivityChart'
 import { FacilityFlagsChart } from '../charts/FacilityFlagsChart'
 import { ReorderNeedsChart } from '../charts/ReorderNeedsChart'
 import { StatusDonut } from '../charts/StatusDonut'
 import { ErrorState } from '../layout/PageState'
+import { SalesDashboard } from '../sales/SalesDashboard'
 import { DrillDownTable } from './DrillDownTable'
 import { ProductRollupTable } from './ProductRollupTable'
 import { RollupSummaryCard } from './RollupSummaryCard'
@@ -22,6 +24,8 @@ interface Props {
   back?: React.ReactNode
   /** The node's own store (StorePanel), shown under the header — not part of the rollup figures. */
   store?: React.ReactNode
+  /** Whose point-of-sale takings to show (the SDPs the user can see in this area). */
+  sales: SalesScope
   summary: RollupSummary
   activity: UseQueryResult<StockActivity>
   /** Plural, e.g. "Facilities", "LGAs", "States". */
@@ -36,7 +40,19 @@ interface Props {
  * per-product totals — shared by the LGA, State and Federal pages
  * (web/CLAUDE.md rule 2). Only the children differ by level.
  */
-export function RollupDashboard({ eyebrow, title, subtitle, back, store, summary: s, activity, childNoun, childSingular, hrefFor }: Props) {
+export function RollupDashboard({
+  eyebrow,
+  title,
+  subtitle,
+  back,
+  store,
+  sales,
+  summary: s,
+  activity,
+  childNoun,
+  childSingular,
+  hrefFor,
+}: Props) {
   const [query, setQuery] = useState('')
   const areas = childNoun !== 'Facilities'
   // 'LGA' stays upper-case mid-sentence; 'State' doesn't.
@@ -61,6 +77,8 @@ export function RollupDashboard({ eyebrow, title, subtitle, back, store, summary
 
       {store}
 
+      <SalesDashboard scope={sales} />
+
       <div className="grid-chart">
         <section className="card">
           <div className="card-head">
@@ -68,7 +86,8 @@ export function RollupDashboard({ eyebrow, title, subtitle, back, store, summary
               <h2>Recording activity</h2>
               <p>
                 Stock Card entries per week across all facilities
-                {activity.data?.last_transaction_date && ` · last entry ${formatDate(activity.data.last_transaction_date)}`}
+                {activity.data?.last_transaction_date &&
+                  ` · last entry ${formatDate(activity.data.last_transaction_date)}`}
               </p>
             </div>
           </div>
@@ -104,7 +123,10 @@ export function RollupDashboard({ eyebrow, title, subtitle, back, store, summary
               <p>{areas ? `Facilities flagged per ${singular}` : 'Flagged products per facility'}</p>
             </div>
           </div>
-          <FacilityFlagsChart rows={s.children} empty={areas ? `No flagged facilities in any ${singular}.` : undefined} />
+          <FacilityFlagsChart
+            rows={s.children}
+            empty={areas ? `No flagged facilities in any ${singular}.` : undefined}
+          />
         </section>
         <section className="card">
           <div className="card-head">

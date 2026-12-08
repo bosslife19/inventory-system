@@ -1,4 +1,20 @@
-import { Activity, AlertOctagon, ArrowLeft, Building2, ClipboardList, Gauge, Lock, MapPin, Package, PackageX, Plus, Send, ShoppingCart, TrendingDown, Truck } from 'lucide-react'
+import {
+  Activity,
+  AlertOctagon,
+  ArrowLeft,
+  Building2,
+  ClipboardList,
+  Gauge,
+  Lock,
+  MapPin,
+  Package,
+  PackageX,
+  Plus,
+  Send,
+  ShoppingCart,
+  TrendingDown,
+  Truck,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AlertList } from '../../components/alerts/AlertList'
@@ -12,6 +28,7 @@ import { BulkImportButton } from '../../components/import/BulkImport'
 import { ErrorState, Loading } from '../../components/layout/PageState'
 import { ReorderRequestForm } from '../../components/reorder/ReorderRequestForm'
 import { ReorderRequestList } from '../../components/reorder/ReorderRequestList'
+import { SalesDashboard } from '../../components/sales/SalesDashboard'
 import { ReorderSuggestionsTable } from '../../components/stock/ReorderSuggestionsTable'
 import { RunningBalanceHistory } from '../../components/stock/RunningBalanceHistory'
 import { ExpiryBadge } from '../../components/stock/StatusBadges'
@@ -152,7 +169,11 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
           </div>
         </div>
         <div className="head-actions">
-          <Link to={`/facilities/${facilityId}/levels`} className="btn btn-ghost" title="Min / EOP / max per product here">
+          <Link
+            to={`/facilities/${facilityId}/levels`}
+            className="btn btn-ghost"
+            title="Min / EOP / max per product here"
+          >
             <Gauge size={18} /> Stock levels
           </Link>
           <Link to={deliveriesHref} className="btn btn-ghost">
@@ -221,10 +242,23 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
 
       <IncomingDeliveries facilityId={facilityId} canAct={canRecord} deliveriesHref={deliveriesHref} />
 
-      {isStore && <ReorderRequestList facilityId={facilityId} direction="incoming" canAct={canRecord} hideWhenEmpty={!canRecord} />}
+      {isStore && (
+        <ReorderRequestList
+          facilityId={facilityId}
+          direction="incoming"
+          canAct={canRecord}
+          hideWhenEmpty={!canRecord}
+        />
+      )}
 
       <div className="kpi-grid">
-        <KpiTile tone="primary" icon={Package} label="Products tracked" value={rows.length} sub={`${okCount} at a healthy level`} />
+        <KpiTile
+          tone="primary"
+          icon={Package}
+          label="Products tracked"
+          value={rows.length}
+          sub={`${okCount} at a healthy level`}
+        />
         <KpiTile
           tone={stockOuts ? 'critical' : 'default'}
           icon={PackageX}
@@ -239,7 +273,13 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
           value={low}
           sub="At or below the emergency order point"
         />
-        <KpiTile tone="dark" icon={AlertOctagon} label="Expired stock" value={expired} sub={`${expiring} more expiring soon`} />
+        <KpiTile
+          tone="dark"
+          icon={AlertOctagon}
+          label="Expired stock"
+          value={expired}
+          sub={`${expiring} more expiring soon`}
+        />
         <KpiTile
           icon={Activity}
           label="Entries, last 12 weeks"
@@ -252,13 +292,27 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
         />
       </div>
 
+      {!isStore && (
+        <SalesDashboard
+          scope={{ kind: 'facility', id: facilityId }}
+          posHref={
+            canRecord && can(user, 'sell')
+              ? user.scope === 'facility'
+                ? '/pos'
+                : `/facilities/${facilityId}/pos`
+              : undefined
+          }
+        />
+      )}
+
       {alerts.data && alerts.data.data.length > 0 && (
         <section className="card">
           <div className="card-head">
             <div>
               <h2>Alerts needing attention</h2>
               <p>
-                {alerts.data.meta.pagination.total} at this facility · cleared automatically when the stock situation is fixed
+                {alerts.data.meta.pagination.total} at this facility · cleared automatically when the stock situation is
+                fixed
               </p>
             </div>
             <Link to="/alerts" className="btn btn-ghost btn-sm">
@@ -293,7 +347,12 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
             </div>
           </div>
           <StatusDonut
-            slices={LEVELS.map((l) => ({ key: l, label: LEVEL_LABEL[l], value: count((s) => s.level === l), color: LEVEL_COLOR[l] }))}
+            slices={LEVELS.map((l) => ({
+              key: l,
+              label: LEVEL_LABEL[l],
+              value: count((s) => s.level === l),
+              color: LEVEL_COLOR[l],
+            }))}
             centerValue={rows.length}
             centerLabel="products"
           />
@@ -342,7 +401,8 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
                         {formatDate(batch.expiry_date)} <ExpiryBadge status={batch.expiry_status} />
                       </td>
                       <td className="num">
-                        {formatQty(batch.quantity_on_hand)} <span className="muted small">{product.unit_of_measure}</span>
+                        {formatQty(batch.quantity_on_hand)}{' '}
+                        <span className="muted small">{product.unit_of_measure}</span>
                       </td>
                     </tr>
                   ))}
@@ -373,7 +433,14 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
         </div>
       )}
 
-      {f.store_level !== 'national' && <ReorderRequestList facilityId={facilityId} direction="outgoing" canAct={canRecord} hideWhenEmpty={!canRecord} />}
+      {f.store_level !== 'national' && (
+        <ReorderRequestList
+          facilityId={facilityId}
+          direction="outgoing"
+          canAct={canRecord}
+          hideWhenEmpty={!canRecord}
+        />
+      )}
 
       <section className="card card-flush">
         {reorder.isError ? (
@@ -426,7 +493,9 @@ export function FacilityPage({ facilityId, user }: { facilityId: number; user: U
             onCancel={() => setRequesting(false)}
             onDone={(r) => {
               setRequesting(false)
-              setFlash(`${r.number} sent to ${r.supplier.name}. Their officers have been notified; you'll hear when it's on its way.`)
+              setFlash(
+                `${r.number} sent to ${r.supplier.name}. Their officers have been notified; you'll hear when it's on its way.`,
+              )
             }}
           />
         </Modal>

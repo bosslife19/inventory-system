@@ -21,6 +21,8 @@ class StockTransactionResource extends JsonResource
             'transaction_date' => $this->transaction_date->toDateString(),
             'transaction_type' => $this->transaction_type,
             'quantity' => $this->quantity,
+            /** What each unit cost, whole naira (receipts and transfers in); null when not entered. */
+            'unit_cost' => $this->unit_cost,
             'running_balance' => $this->running_balance,
             /** Physical inventory only: counted minus what was held before (negative = found short); null for other entries. */
             'count_difference' => $this->count_difference,

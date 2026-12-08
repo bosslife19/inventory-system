@@ -63,6 +63,8 @@ class StoreDeliveryNoteRequest extends FormRequest
             'items.*.batch_no' => ['nullable', 'string', 'max:100'],
             'items.*.expiry_date' => ['nullable', 'date_format:Y-m-d'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000000'],
+            /** What each unit cost, whole naira; profit on sales uses it. */
+            'items.*.unit_cost' => ['nullable', 'integer', 'min:0', 'max:100000000'],
         ];
     }
 

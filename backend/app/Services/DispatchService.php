@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  */
 class DispatchService
 {
-    public function __construct(private readonly StockLedgerService $ledger) {}
+    public function __construct(private readonly StockLedgerService $ledger, private readonly CostBasis $costs) {}
 
     /**
      * Where a store may dispatch to, down the hierarchy: the stores of the
@@ -133,6 +133,8 @@ class DispatchService
                     'batch_no' => $issue->batch?->batch_no,
                     'expiry_date' => $issue->batch?->expiry_date,
                     'quantity' => $item['quantity'],
+                    // The cost travels with the stock, so the receiver's profit is right too.
+                    'unit_cost' => $this->costs->unitCost($from->id, $product, $issue->batch_id),
                     'source_transaction_id' => $issue->id,
                 ]);
             }

@@ -56,6 +56,11 @@ class StoreStockTransactionRequest extends FormRequest
                 'nullable', 'string', 'max:255',
             ],
             'comments' => ['nullable', 'string', 'max:2000'],
+            /** What each unit cost, whole naira — receipts and transfers in only; profit on sales uses it. */
+            'unit_cost' => [
+                Rule::prohibitedIf(! in_array($type, [TransactionType::Receipt, TransactionType::TransferIn], true)),
+                'nullable', 'integer', 'min:0', 'max:100000000',
+            ],
             /** Idempotency key (e.g. a UUID from an offline outbox). Re-sending it returns the entry already recorded. */
             'client_reference' => ['nullable', 'string', 'max:64'],
             'transaction_date' => [

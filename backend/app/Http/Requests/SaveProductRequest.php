@@ -70,6 +70,8 @@ class SaveProductRequest extends FormRequest
             'reorder_level' => [$required, 'integer', 'min:0', 'max:10000000'],
             /** Point-of-sale price, whole naira per unit; empty = not sold (a facility may set its own). */
             'selling_price' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            /** What a unit costs to buy, whole naira: the fallback for profit when a receipt carries no unit cost. */
+            'cost_price' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             /** false retires it: hidden from entry forms, history kept. */
             'is_active' => ['sometimes', 'boolean'],
         ];

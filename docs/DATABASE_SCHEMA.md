@@ -142,7 +142,7 @@ unique on `(state_id, name)`
 ## Product catalog
 
 **products**
-`id, organization_id (fk), name, sku, category, unit_of_measure (enum: piece|tablet|capsule|sachet|ampoule|vial|bottle|tube|pair|roll|pack|box|carton|bag|kit), pack_size (nullable — pieces in each unit; required for pack|box|carton|bag|kit), requires_batch_tracking (bool), requires_cold_chain (bool), min_stock_level, max_stock_level, reorder_level (the Excel "EOP"), selling_price (nullable unsigned int: whole naira per unit, the point-of-sale price), is_active, created_by (nullable fk users), created_at, updated_at`
+`id, organization_id (fk), name, sku, category, unit_of_measure (enum: piece|tablet|capsule|sachet|ampoule|vial|bottle|tube|pair|roll|pack|box|carton|bag|kit), pack_size (nullable — pieces in each unit; required for pack|box|carton|bag|kit), requires_batch_tracking (bool), requires_cold_chain (bool), min_stock_level, max_stock_level, reorder_level (the Excel "EOP"), selling_price (nullable unsigned int: whole naira per unit, the point-of-sale price), cost_price (nullable unsigned int: whole naira per unit, profit's fallback cost), is_active, created_by (nullable fk users), created_at, updated_at`
 
 > Every Stock Card quantity for a product counts `unit_of_measure`s. Any level may add a
 > product (`created_by`); admins and the creator may edit it. Levels read
@@ -176,6 +176,7 @@ transaction_date        date
 voucher_no               string, nullable
 counterparty             string, nullable  -- "Received From / Issued To"; required for receipt/issue/transfer_in/transfer_out
 transaction_type         enum: receipt | issue | loss | adjustment_in | adjustment_out | physical_count | transfer_in | transfer_out
+unit_cost                 unsigned int, nullable  -- receipt / transfer_in only: whole naira per unit (profit on sales)
 quantity                  integer  -- always positive; direction is implied by transaction_type:
                                    --   +  receipt, transfer_in, adjustment_in
                                    --   -  issue, loss, transfer_out, adjustment_out
@@ -211,7 +212,7 @@ NULLs are distinct in unique indexes, which would allow duplicate rows for non-b
 `id, facility_id (fk — the receiver), delivery_note_no (nullable), source (string, e.g. supplier/warehouse name), source_facility_id (nullable fk facilities — the store that dispatched it), dispatched_date (nullable date), received_date, status (enum: draft|confirmed|rejected), scanned_document_path (nullable, unused while OCR is on-device), capture_method (enum: manual|ocr), comments (nullable), created_by (fk users), confirmed_by (fk users, nullable), confirmed_at, rejected_by (fk users, nullable), rejected_at, rejection_reason (nullable), client_reference (nullable; unique per facility), created_at, updated_at`
 
 **delivery_note_items**
-`id, delivery_note_id (fk), product_id (fk), batch_no (nullable for non-batch-tracked products), expiry_date (nullable), quantity, stock_transaction_id (fk, nullable — set on confirmation), source_transaction_id (fk stock_transactions, nullable — the sender's issue, for a dispatch), return_transaction_id (fk stock_transactions, nullable — the receipt back onto the sender's card if the receiver rejected it), created_at, updated_at`
+`id, delivery_note_id (fk), product_id (fk), batch_no (nullable for non-batch-tracked products), expiry_date (nullable), quantity, unit_cost (nullable: whole naira per unit, onto the receipt; a dispatch copies the sender's cost), stock_transaction_id (fk, nullable — set on confirmation), source_transaction_id (fk stock_transactions, nullable — the sender's issue, for a dispatch), return_transaction_id (fk stock_transactions, nullable — the receipt back onto the sender's card if the receiver rejected it), created_at, updated_at`
 
 > On confirmation, `DeliveryNoteService` posts one `stock_transactions` row
 > (type=`receipt`) per item through `StockLedgerService`, inline and all
@@ -235,7 +236,7 @@ NULLs are distinct in unique indexes, which would allow duplicate rows for non-b
 `id, facility_id (fk), sale_no (SALE-000123), sold_at (datetime, UTC), sold_by (nullable fk users), customer_name (nullable), payment_method (cash|card|transfer), subtotal, discount, total, amount_tendered (nullable), change_due (all whole naira), payment_reference (nullable), notes (nullable), status (completed|voided), voided_at, voided_by, void_reason (nullable), client_reference (nullable; unique per facility), created_at, updated_at`
 
 **sale_items**
-`id, sale_id (fk), product_id (fk), batch_id (nullable fk), quantity, unit_price, line_total (whole naira), stock_transaction_id (the issue it posted), void_transaction_id (nullable: the adjustment_in a void posted), created_at, updated_at`
+`id, sale_id (fk), product_id (fk), batch_id (nullable fk), quantity, unit_price, unit_cost (nullable), line_total, cost_total (nullable) (whole naira; the cost is fixed at the sale — see "Sales dashboard" in API_CONTRACT.md), stock_transaction_id (the issue it posted), void_transaction_id (nullable: the adjustment_in a void posted), created_at, updated_at`
 
 > Sales add the money side only; stock moves through `stock_transactions`
 > like everything else (`issue` per line, voucher = `sale_no`). A void

@@ -45,6 +45,8 @@ class DeliveryNoteResource extends JsonResource
                 'batch_no' => $item->batch_no,
                 'expiry_date' => $item->expiry_date?->toDateString(),
                 'quantity' => $item->quantity,
+                /** What each unit cost, whole naira; null when not entered. A dispatch carries the sender's cost. */
+                'unit_cost' => $item->unit_cost,
                 /** The receipt this line became, once confirmed. */
                 'stock_transaction_id' => $item->stock_transaction_id,
                 /** The issue on the sender's Stock Card, for a dispatch. */

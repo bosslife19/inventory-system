@@ -30,6 +30,8 @@ interface Line {
   batchNo: string;
   expiry: string;
   quantity: string;
+  /** Whole naira per unit; empty = not known. */
+  unitCost: string;
   /** What OCR read, shown so staff can compare with the paper. */
   raw: string | null;
 }
@@ -66,6 +68,7 @@ export default function ReviewDelivery() {
       batchNo: l?.batchNo ?? '',
       expiry: l?.expiryDate ?? '',
       quantity: l?.quantity ? String(l.quantity) : '',
+      unitCost: '',
       raw: l?.raw ?? null,
     })),
   );
@@ -78,7 +81,7 @@ export default function ReviewDelivery() {
 
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const remove = (key: number) => setLines((ls) => ls.filter((l) => l.key !== key));
-  const add = () => setLines((ls) => [...ls, { key: nextKey++, productId: null, batchNo: '', expiry: '', quantity: '', raw: null }]);
+  const add = () => setLines((ls) => [...ls, { key: nextKey++, productId: null, batchNo: '', expiry: '', quantity: '', unitCost: '', raw: null }]);
 
   function knownBatch(productId: number, batchNo: string) {
     return stock.data?.find((s) => s.product.id === productId)?.batches.find((b) => b.batch_no === batchNo.trim().toUpperCase());
@@ -126,6 +129,7 @@ export default function ReviewDelivery() {
             quantity: Number(l.quantity),
             batch_no: tracked ? l.batchNo.trim().toUpperCase() : null,
             expiry_date: tracked && !known && l.expiry ? l.expiry : null,
+            unit_cost: l.unitCost === '' ? null : Number(l.unitCost),
           };
         }),
       },
@@ -276,6 +280,15 @@ export default function ReviewDelivery() {
                       onChangeText={(t) => update(l.key, { quantity: t.replace(/[^0-9]/g, '') })}
                       keyboardType="number-pad"
                       error={errors[`${l.key}.quantity`]}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <TextField
+                      label="Cost ₦"
+                      value={l.unitCost}
+                      onChangeText={(t) => update(l.key, { unitCost: t.replace(/[^0-9]/g, '') })}
+                      keyboardType="number-pad"
+                      placeholder={p?.cost_price != null ? String(p.cost_price) : 'Optional'}
                     />
                   </View>
                 </View>

@@ -489,6 +489,38 @@ export function useSalesSummary(facilityId: number, date: string) {
   });
 }
 
+/** Whose sales a dashboard shows: one facility, or the SDPs the user can see in an area. */
+export type SalesScope =
+  | { kind: 'facility'; id: number }
+  | { kind: 'lga'; id: number }
+  | { kind: 'state'; id: number }
+  | { kind: 'unit'; id: number }
+  | { kind: 'federal' };
+
+/** Takings, profit and best sellers over a period (docs/API_CONTRACT.md, "Sales dashboard"). Needs a connection. */
+export function useSalesDashboard(scope: SalesScope, from: string, to: string) {
+  const query = { date_from: from, date_to: to };
+  return useQuery({
+    queryKey: ['sales-dashboard', scope, from, to],
+    queryFn: async () => {
+      switch (scope.kind) {
+        case 'facility':
+          return (await unwrap(api.GET('/facilities/{facility}/sales-dashboard', { params: { path: { facility: scope.id }, query } }))).data;
+        case 'lga':
+          return (await unwrap(api.GET('/lgas/{lga}/sales-dashboard', { params: { path: { lga: scope.id }, query } }))).data;
+        case 'state':
+          return (await unwrap(api.GET('/states/{state}/sales-dashboard', { params: { path: { state: scope.id }, query } }))).data;
+        case 'unit':
+          return (await unwrap(api.GET('/units/{orgUnit}/sales-dashboard', { params: { path: { orgUnit: scope.id }, query } }))).data;
+        default:
+          return (await unwrap(api.GET('/federal/sales-dashboard', { params: { query } }))).data;
+      }
+    },
+    placeholderData: keepPreviousData,
+    refetchInterval: ROLLUP_REFRESH,
+  });
+}
+
 export function useVoidSale() {
   const queryClient = useQueryClient();
   return useMutation({

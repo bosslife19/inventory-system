@@ -43,3 +43,9 @@ Schedule::command('alerts:send-digests')
     ->dailyAt('08:30')
     ->timezone(config('app.business_timezone'))
     ->withoutOverlapping();
+
+// Profit on sales sold before their cost was known: give them the cost known now.
+Schedule::command('sales:fill-costs')
+    ->dailyAt('02:30')
+    ->timezone(config('app.business_timezone'))
+    ->withoutOverlapping();

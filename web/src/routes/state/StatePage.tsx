@@ -31,6 +31,7 @@ export function StatePage({ stateId, user }: { stateId: number; user: User }) {
       title={`${s.node.name} State`}
       subtitle={`${zone ? `${ZONE_LABEL[zone] ?? zone} zone · ` : ''}refreshes every minute${summary.isFetching ? ' · updating…' : ''}`}
       store={<StorePanel store={s.node.store} user={user} />}
+      sales={{ kind: 'state', id: s.node.id }}
       summary={s}
       activity={activity}
       childNoun="LGAs"

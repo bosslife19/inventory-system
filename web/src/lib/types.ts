@@ -89,6 +89,7 @@ export type PaymentMethod = Schemas['PaymentMethod']
 export type SaleStatus = Schemas['SaleStatus']
 export type SaleItemOption = Json<'/facilities/{facility}/sale-items'>['data'][number]
 export type SalesSummary = Json<'/facilities/{facility}/sales-summary'>['data']
+export type SalesDashboardData = Json<'/facilities/{facility}/sales-dashboard'>['data']
 
 // The organization's own hierarchy (docs/API_CONTRACT.md: Hierarchy and roles)
 export type Hierarchy = Json<'/hierarchy'>['data']

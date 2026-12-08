@@ -1,10 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { AlertOctagon, Building2, CalendarClock, ChevronRight, MapPinned, PackageX, Search, TrendingDown, Warehouse } from 'lucide-react-native';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActivityBars, FacilityStatusBar } from '@/components/charts';
 import { PageHeader } from '@/components/page-header';
+import { SalesPanel } from '@/components/sales-panel';
 import { Badge, LevelBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -15,6 +17,7 @@ import { TextField } from '@/components/ui/text-field';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ZONE_LABEL, formatDate, formatQty } from '@/lib/format';
+import type { SalesScope } from '@/lib/queries';
 import type { AreaStockSummary, FacilityStockSummary, ProductRollup, RollupSummary, StockActivity } from '@/lib/types';
 
 type Row = FacilityStockSummary | AreaStockSummary;
@@ -33,6 +36,8 @@ interface Props {
   store?: { name: string; onPress: () => void; hint: string } | null;
   /** Plural, e.g. "Facilities", "LGAs", "States". */
   childNoun: string;
+  /** Whose point-of-sale takings to show (the SDPs the user can see here). */
+  sales: SalesScope;
   onOpen: (row: Row) => void;
   refreshing: boolean;
   onRefresh: () => void;
@@ -45,7 +50,7 @@ interface Props {
  * drill-down and per-product totals — shared by the LGA, State and Federal
  * screens, like the web's RollupDashboard. Only the children differ by level.
  */
-export function RollupView({ eyebrow, title, subtitle, back, summary: s, activity, store, childNoun, onOpen, refreshing, onRefresh, bottomInset }: Props) {
+export function RollupView({ eyebrow, title, subtitle, back, summary: s, activity, store, childNoun, sales, onOpen, refreshing, onRefresh, bottomInset }: Props) {
   const c = useTheme();
   const [query, setQuery] = useState('');
   const [allChildren, setAllChildren] = useState(false);
@@ -97,6 +102,8 @@ export function RollupView({ eyebrow, title, subtitle, back, summary: s, activit
             <ChevronRight size={18} color={c.muted} />
           </Card>
         )}
+
+        <SalesPanel scope={sales} onOpenFacility={(id) => router.push({ pathname: '/facility/[id]', params: { id: String(id) } })} />
 
         <Card>
           <SectionHeader title="Facility status" />

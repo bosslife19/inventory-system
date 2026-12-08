@@ -7,6 +7,7 @@ import {
   TRANSACTION_TYPES,
   counterpartyLabel,
   formatDate,
+  formatNaira,
   formatQty,
   todayInLagos,
   transactionLabel,
@@ -28,6 +29,9 @@ interface Props {
 
 type Errors = Record<string, string | undefined>
 
+/** Entries that bring stock in from outside, so carry what it cost (profit on sales). */
+const COSTED: TransactionType[] = ['receipt', 'transfer_in']
+
 /** Earliest-expiring batch that can go out: FEFO, skipping expired stock for issues. */
 function suggestBatch(batches: BatchStock[], type: TransactionType): string {
   const candidates = batches.filter(
@@ -41,7 +45,14 @@ function suggestBatch(batches: BatchStock[], type: TransactionType): string {
  * (web/CLAUDE.md rule 3). Client checks mirror the backend's rules for fast
  * feedback; the backend (StockLedgerService) is the real gate.
  */
-export function TransactionForm({ facilityId, products, stock, initialProductId, initialType = 'issue', onCancel }: Props) {
+export function TransactionForm({
+  facilityId,
+  products,
+  stock,
+  initialProductId,
+  initialType = 'issue',
+  onCancel,
+}: Props) {
   const listId = useId()
   const record = useRecordTransaction(facilityId)
 
@@ -49,12 +60,15 @@ export function TransactionForm({ facilityId, products, stock, initialProductId,
   const [type, setType] = useState<TransactionType>(initialType)
   const [date, setDate] = useState(todayInLagos())
   const [batchNo, setBatchNo] = useState(() =>
-    OUTBOUND.includes(initialType) ? suggestBatch(stock.find((x) => x.product.id === initialProductId)?.batches ?? [], initialType) : '',
+    OUTBOUND.includes(initialType)
+      ? suggestBatch(stock.find((x) => x.product.id === initialProductId)?.batches ?? [], initialType)
+      : '',
   )
   const [expiry, setExpiry] = useState('')
   const [quantity, setQuantity] = useState('')
   const [counterparty, setCounterparty] = useState('')
   const [voucher, setVoucher] = useState('')
+  const [unitCost, setUnitCost] = useState('')
   const [comments, setComments] = useState('')
   const [errors, setErrors] = useState<Errors>({})
   const [success, setSuccess] = useState<string | null>(null)
@@ -95,13 +109,16 @@ export function TransactionForm({ facilityId, products, stock, initialProductId,
     if (!product) e.product_id = 'Choose a product.'
     if (tracked && !normalizedBatch) e.batch_no = 'Batch number is required for this product.'
     if (tracked && normalizedBatch && !knownBatch && outbound) e.batch_no = 'This batch is not in stock here.'
-    if (tracked && normalizedBatch && !knownBatch && !outbound && !expiry) e.expiry_date = 'Expiry date is required for a new batch.'
+    if (tracked && normalizedBatch && !knownBatch && !outbound && !expiry)
+      e.expiry_date = 'Expiry date is required for a new batch.'
     if (quantity === '' || !Number.isInteger(qty) || qty < (type === 'physical_count' ? 0 : 1)) {
-      e.quantity = type === 'physical_count' ? 'Enter the counted quantity (0 or more).' : 'Enter a whole number greater than 0.'
+      e.quantity =
+        type === 'physical_count' ? 'Enter the counted quantity (0 or more).' : 'Enter a whole number greater than 0.'
     } else if (outbound && onHand !== undefined && qty > onHand) {
       e.quantity = `Only ${formatQty(onHand)} on hand.`
     }
-    if (NEEDS_COUNTERPARTY.includes(type) && !counterparty.trim()) e.counterparty = `${counterpartyLabel(type)} is required.`
+    if (NEEDS_COUNTERPARTY.includes(type) && !counterparty.trim())
+      e.counterparty = `${counterpartyLabel(type)} is required.`
     if (!date) e.transaction_date = 'Choose a date.'
     return e
   }
@@ -124,6 +141,7 @@ export function TransactionForm({ facilityId, products, stock, initialProductId,
         counterparty: NEEDS_COUNTERPARTY.includes(type) ? counterparty.trim() : null,
         voucher_no: voucher.trim() || null,
         comments: comments.trim() || null,
+        unit_cost: COSTED.includes(type) && unitCost !== '' ? Number(unitCost) : null,
       },
       {
         onSuccess: (tx) => {
@@ -133,6 +151,7 @@ export function TransactionForm({ facilityId, products, stock, initialProductId,
           )
           // Keep product, type, date and counterparty for the next line; clear the rest.
           setQuantity('')
+          setUnitCost('')
           setVoucher('')
           setComments('')
           if (!outbound) {
@@ -192,7 +211,9 @@ export function TransactionForm({ facilityId, products, stock, initialProductId,
         <Field
           label="Batch"
           error={errors.batch_no}
-          hint={type === 'issue' && hasExpiredStock ? "Expired batches can't be issued — record them as a loss." : undefined}
+          hint={
+            type === 'issue' && hasExpiredStock ? "Expired batches can't be issued — record them as a loss." : undefined
+          }
         >
           <select value={normalizedBatch} onChange={(e) => setBatchNo(e.target.value)}>
             <option value="">Select a batch…</option>
@@ -262,6 +283,27 @@ export function TransactionForm({ facilityId, products, stock, initialProductId,
             value={counterparty}
             onChange={(e) => setCounterparty(e.target.value)}
             placeholder={type === 'receipt' ? 'e.g. State Central Medical Stores' : 'e.g. OPD Dispensary'}
+          />
+        </Field>
+      )}
+
+      {COSTED.includes(type) && (
+        <Field
+          label={`Cost per ${product?.unit_of_measure ?? 'unit'}, ₦ (optional)`}
+          error={errors.unit_cost}
+          hint={
+            unitCost !== '' && quantity !== '' && Number(quantity) > 0
+              ? `${formatNaira(Number(unitCost) * Number(quantity))} for this delivery · used for profit on sales`
+              : product?.cost_price != null
+                ? `Left empty, profit uses the product’s cost price (${formatNaira(product.cost_price)})`
+                : 'What you paid for each one — used for profit on sales'
+          }
+        >
+          <input
+            inputMode="numeric"
+            value={unitCost}
+            onChange={(e) => setUnitCost(e.target.value.replace(/\D/g, ''))}
+            placeholder="e.g. 950"
           />
         </Field>
       )}

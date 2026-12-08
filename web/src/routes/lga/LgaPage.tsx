@@ -30,6 +30,7 @@ export function LgaPage({ lgaId, user }: { lgaId: number; user: User }) {
       title={`${s.node.name} LGA`}
       subtitle={`${s.node.parent.name} State · live rollup, refreshes every minute${summary.isFetching ? ' · updating…' : ''}`}
       store={<StorePanel store={s.node.store} user={user} />}
+      sales={{ kind: 'lga', id: lgaId }}
       summary={s}
       activity={activity}
       childNoun="Facilities"

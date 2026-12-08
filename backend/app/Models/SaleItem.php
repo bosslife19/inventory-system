@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SaleItem extends Model
 {
     protected $fillable = [
-        'sale_id', 'product_id', 'batch_id', 'quantity', 'unit_price', 'line_total', 'stock_transaction_id', 'void_transaction_id',
+        'sale_id', 'product_id', 'batch_id', 'quantity', 'unit_price', 'unit_cost', 'line_total', 'cost_total', 'stock_transaction_id', 'void_transaction_id',
     ];
 
     protected function casts(): array
@@ -18,6 +18,8 @@ class SaleItem extends Model
             'quantity' => 'integer',
             'unit_price' => 'integer',
             'line_total' => 'integer',
+            'unit_cost' => 'integer',
+            'cost_total' => 'integer',
         ];
     }
 

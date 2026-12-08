@@ -9,7 +9,7 @@ import { RollupView } from '@/components/rollup';
 import { EmptyState, Loading } from '@/components/ui/misc';
 import { useTheme } from '@/hooks/use-theme';
 import { isNetworkError } from '@/lib/api';
-import { useAreaActivity, useFederalSummary, useLgaSummary, useStateSummary, useUnitActivity, useUnitSummary } from '@/lib/queries';
+import { type SalesScope, useAreaActivity, useFederalSummary, useLgaSummary, useStateSummary, useUnitActivity, useUnitSummary } from '@/lib/queries';
 import { useUser } from '@/lib/session';
 import type { RollupSummary, StockActivity } from '@/lib/types';
 
@@ -47,6 +47,7 @@ function Lga({ id, back, bottomInset }: Props & { id: number }) {
       subtitle={s ? `${s.node.parent.name} State · live rollup` : ''}
       store={s?.node.store}
       childNoun="Facilities"
+      sales={{ kind: 'lga', id }}
     />
   );
 }
@@ -66,6 +67,7 @@ function State({ id, back, bottomInset }: Props & { id: number }) {
       subtitle="Every LGA in the state · live rollup"
       store={s?.node.store}
       childNoun="LGAs"
+      sales={{ kind: 'state', id }}
     />
   );
 }
@@ -87,6 +89,7 @@ function Unit({ id, back, bottomInset }: Props & { id: number }) {
       subtitle={s?.node.parent ? `In ${s.node.parent.name} · live rollup` : 'Live rollup'}
       store={s?.node.store}
       childNoun="Units"
+      sales={{ kind: 'unit', id }}
     />
   );
 }
@@ -105,6 +108,7 @@ function Federal({ back, bottomInset }: Props) {
       subtitle="All states and the FCT · live rollup"
       store={summary.data?.node.store}
       childNoun="States"
+      sales={{ kind: 'federal' }}
     />
   );
 }
@@ -119,9 +123,10 @@ interface DashboardProps {
   subtitle: string;
   store: { id: number; name: string } | null | undefined;
   childNoun: string;
+  sales: SalesScope;
 }
 
-function Dashboard({ query, activity, back, bottomInset, eyebrow, title, subtitle, store, childNoun }: DashboardProps) {
+function Dashboard({ query, activity, back, bottomInset, eyebrow, title, subtitle, store, childNoun, sales }: DashboardProps) {
   const c = useTheme();
   const user = useUser();
   const [refreshing, setRefreshing] = useState(false);
@@ -168,6 +173,7 @@ function Dashboard({ query, activity, back, bottomInset, eyebrow, title, subtitl
           : null
       }
       childNoun={childNoun}
+      sales={sales}
       onOpen={(row) =>
         row.level === 'facility'
           ? router.push({ pathname: '/facility/[id]', params: { id: String(row.id) } })

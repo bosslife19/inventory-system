@@ -26,6 +26,8 @@ class ProductResource extends JsonResource
             'reorder_level' => $this->reorder_level,
             /** Point-of-sale price, whole naira per unit; null = not sold unless a facility sets its own. */
             'selling_price' => $this->selling_price,
+            /** What a unit costs to buy, whole naira; profit uses it when a receipt carried no unit cost. Null = not set. */
+            'cost_price' => $this->cost_price,
             'is_active' => $this->is_active,
             /** Who added it (may edit it, as may admins); null for seeded products. */
             'created_by' => $this->created_by,

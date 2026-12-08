@@ -1422,6 +1422,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/facilities/{facility}/sales-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesDashboard.facility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lgas/{lga}/sales-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesDashboard.lga"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/states/{state}/sales-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesDashboard.state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/federal/sales-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesDashboard.federal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/units/{orgUnit}/sales-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesDashboard.unit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/states": {
         parameters: {
             query?: never;
@@ -1952,6 +2032,8 @@ export interface components {
                 batch_no: string | null;
                 expiry_date: string | null;
                 quantity: number;
+                /** @description What each unit cost, whole naira; null when not entered. A dispatch carries the sender's cost. */
+                unit_cost: number | null;
                 /** @description The receipt this line became, once confirmed. */
                 stock_transaction_id: number | null;
                 /** @description The issue on the sender's Stock Card, for a dispatch. */
@@ -2376,6 +2458,8 @@ export interface components {
             reorder_level: number;
             /** @description Point-of-sale price, whole naira per unit; null = not sold unless a facility sets its own. */
             selling_price: number | null;
+            /** @description What a unit costs to buy, whole naira; profit uses it when a receipt carried no unit cost. Null = not set. */
+            cost_price: number | null;
             is_active: boolean;
             /** @description Who added it (may edit it, as may admins); null for seeded products. */
             created_by: number | null;
@@ -2719,6 +2803,8 @@ export interface components {
             reorder_level: number;
             /** @description Point-of-sale price, whole naira per unit; empty = not sold (a facility may set its own). */
             selling_price?: number | null;
+            /** @description What a unit costs to buy, whole naira: the fallback for profit when a receipt carries no unit cost. */
+            cost_price?: number | null;
             /** @description false retires it: hidden from entry forms, history kept. */
             is_active?: boolean;
         };
@@ -2764,6 +2850,8 @@ export interface components {
             transaction_date: string;
             transaction_type: components["schemas"]["TransactionType"];
             quantity: number;
+            /** @description What each unit cost, whole naira (receipts and transfers in); null when not entered. */
+            unit_cost: number | null;
             running_balance: number;
             /** @description Physical inventory only: counted minus what was held before (negative = found short); null for other entries. */
             count_difference: number | null;
@@ -2807,6 +2895,8 @@ export interface components {
                 /** Format: date */
                 expiry_date?: string | null;
                 quantity: number;
+                /** @description What each unit cost, whole naira; profit on sales uses it. */
+                unit_cost?: number | null;
             }[];
         };
         /**
@@ -2899,6 +2989,8 @@ export interface components {
             voucher_no?: string | null;
             counterparty?: string | null;
             comments?: string | null;
+            /** @description What each unit cost, whole naira — receipts and transfers in only; profit on sales uses it. */
+            unit_cost?: number | null;
             /** @description Idempotency key (e.g. a UUID from an offline outbox). Re-sending it returns the entry already recorded. */
             client_reference?: string | null;
             /** Format: date */
@@ -6475,6 +6567,556 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "salesDashboard.facility": {
+        parameters: {
+            query?: {
+                /** @description First day (Y-m-d, Lagos). Default 29 days before date_to. */
+                date_from?: string | null;
+                /** @description Last day (Y-m-d, Lagos). Default today. At most a year after date_from. */
+                date_to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The facility ID */
+                facility: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            date_from: string;
+                            date_to: string;
+                            days: number;
+                            totals: {
+                                sales: number;
+                                voided: number;
+                                items_sold: number;
+                                revenue: number;
+                                discounts: number;
+                                cost: number;
+                                profit: number;
+                                /** @description Profit as a share of the revenue whose cost is known; null when none is. */
+                                margin: number | null;
+                                /** @description Share of revenue whose cost is known (0–1); null without sales. */
+                                cost_coverage: number | null;
+                                average_sale: number;
+                            };
+                            previous: {
+                                date_from: string;
+                                date_to: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            };
+                            daily: {
+                                date: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            }[];
+                            by_method: {
+                                cash: number;
+                                card: number;
+                                transfer: number;
+                            };
+                            by_category: {
+                                category: string;
+                                quantity: number;
+                                revenue: number;
+                            }[];
+                            top_products: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            most_profitable: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            top_facilities: {
+                                facility_id: number;
+                                name: string;
+                                sales: number;
+                                revenue: number;
+                                /** @description Null while nothing it sold has a known cost. */
+                                profit: number | null;
+                            }[];
+                            slow_movers: {
+                                product_id: number;
+                                name: string;
+                                unit_of_measure: components["schemas"]["UnitOfMeasure"];
+                                on_hand: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "salesDashboard.lga": {
+        parameters: {
+            query?: {
+                /** @description First day (Y-m-d, Lagos). Default 29 days before date_to. */
+                date_from?: string | null;
+                /** @description Last day (Y-m-d, Lagos). Default today. At most a year after date_from. */
+                date_to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The lga ID */
+                lga: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            date_from: string;
+                            date_to: string;
+                            days: number;
+                            totals: {
+                                sales: number;
+                                voided: number;
+                                items_sold: number;
+                                revenue: number;
+                                discounts: number;
+                                cost: number;
+                                profit: number;
+                                /** @description Profit as a share of the revenue whose cost is known; null when none is. */
+                                margin: number | null;
+                                /** @description Share of revenue whose cost is known (0–1); null without sales. */
+                                cost_coverage: number | null;
+                                average_sale: number;
+                            };
+                            previous: {
+                                date_from: string;
+                                date_to: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            };
+                            daily: {
+                                date: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            }[];
+                            by_method: {
+                                cash: number;
+                                card: number;
+                                transfer: number;
+                            };
+                            by_category: {
+                                category: string;
+                                quantity: number;
+                                revenue: number;
+                            }[];
+                            top_products: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            most_profitable: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            top_facilities: {
+                                facility_id: number;
+                                name: string;
+                                sales: number;
+                                revenue: number;
+                                /** @description Null while nothing it sold has a known cost. */
+                                profit: number | null;
+                            }[];
+                            slow_movers: {
+                                product_id: number;
+                                name: string;
+                                unit_of_measure: components["schemas"]["UnitOfMeasure"];
+                                on_hand: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "salesDashboard.state": {
+        parameters: {
+            query?: {
+                /** @description First day (Y-m-d, Lagos). Default 29 days before date_to. */
+                date_from?: string | null;
+                /** @description Last day (Y-m-d, Lagos). Default today. At most a year after date_from. */
+                date_to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The state ID */
+                state: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            date_from: string;
+                            date_to: string;
+                            days: number;
+                            totals: {
+                                sales: number;
+                                voided: number;
+                                items_sold: number;
+                                revenue: number;
+                                discounts: number;
+                                cost: number;
+                                profit: number;
+                                /** @description Profit as a share of the revenue whose cost is known; null when none is. */
+                                margin: number | null;
+                                /** @description Share of revenue whose cost is known (0–1); null without sales. */
+                                cost_coverage: number | null;
+                                average_sale: number;
+                            };
+                            previous: {
+                                date_from: string;
+                                date_to: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            };
+                            daily: {
+                                date: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            }[];
+                            by_method: {
+                                cash: number;
+                                card: number;
+                                transfer: number;
+                            };
+                            by_category: {
+                                category: string;
+                                quantity: number;
+                                revenue: number;
+                            }[];
+                            top_products: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            most_profitable: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            top_facilities: {
+                                facility_id: number;
+                                name: string;
+                                sales: number;
+                                revenue: number;
+                                /** @description Null while nothing it sold has a known cost. */
+                                profit: number | null;
+                            }[];
+                            slow_movers: {
+                                product_id: number;
+                                name: string;
+                                unit_of_measure: components["schemas"]["UnitOfMeasure"];
+                                on_hand: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "salesDashboard.federal": {
+        parameters: {
+            query?: {
+                /** @description First day (Y-m-d, Lagos). Default 29 days before date_to. */
+                date_from?: string | null;
+                /** @description Last day (Y-m-d, Lagos). Default today. At most a year after date_from. */
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            date_from: string;
+                            date_to: string;
+                            days: number;
+                            totals: {
+                                sales: number;
+                                voided: number;
+                                items_sold: number;
+                                revenue: number;
+                                discounts: number;
+                                cost: number;
+                                profit: number;
+                                /** @description Profit as a share of the revenue whose cost is known; null when none is. */
+                                margin: number | null;
+                                /** @description Share of revenue whose cost is known (0–1); null without sales. */
+                                cost_coverage: number | null;
+                                average_sale: number;
+                            };
+                            previous: {
+                                date_from: string;
+                                date_to: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            };
+                            daily: {
+                                date: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            }[];
+                            by_method: {
+                                cash: number;
+                                card: number;
+                                transfer: number;
+                            };
+                            by_category: {
+                                category: string;
+                                quantity: number;
+                                revenue: number;
+                            }[];
+                            top_products: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            most_profitable: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            top_facilities: {
+                                facility_id: number;
+                                name: string;
+                                sales: number;
+                                revenue: number;
+                                /** @description Null while nothing it sold has a known cost. */
+                                profit: number | null;
+                            }[];
+                            slow_movers: {
+                                product_id: number;
+                                name: string;
+                                unit_of_measure: components["schemas"]["UnitOfMeasure"];
+                                on_hand: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "salesDashboard.unit": {
+        parameters: {
+            query?: {
+                /** @description First day (Y-m-d, Lagos). Default 29 days before date_to. */
+                date_from?: string | null;
+                /** @description Last day (Y-m-d, Lagos). Default today. At most a year after date_from. */
+                date_to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The org unit ID */
+                orgUnit: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            date_from: string;
+                            date_to: string;
+                            days: number;
+                            totals: {
+                                sales: number;
+                                voided: number;
+                                items_sold: number;
+                                revenue: number;
+                                discounts: number;
+                                cost: number;
+                                profit: number;
+                                /** @description Profit as a share of the revenue whose cost is known; null when none is. */
+                                margin: number | null;
+                                /** @description Share of revenue whose cost is known (0–1); null without sales. */
+                                cost_coverage: number | null;
+                                average_sale: number;
+                            };
+                            previous: {
+                                date_from: string;
+                                date_to: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            };
+                            daily: {
+                                date: string;
+                                sales: number;
+                                revenue: number;
+                                profit: number;
+                            }[];
+                            by_method: {
+                                cash: number;
+                                card: number;
+                                transfer: number;
+                            };
+                            by_category: {
+                                category: string;
+                                quantity: number;
+                                revenue: number;
+                            }[];
+                            top_products: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            most_profitable: {
+                                product_id: number;
+                                name: string;
+                                sku: string;
+                                unit_of_measure: string;
+                                quantity: number;
+                                revenue: number;
+                                profit: number | null;
+                                on_hand: number | null;
+                            }[];
+                            top_facilities: {
+                                facility_id: number;
+                                name: string;
+                                sales: number;
+                                revenue: number;
+                                /** @description Null while nothing it sold has a known cost. */
+                                profit: number | null;
+                            }[];
+                            slow_movers: {
+                                product_id: number;
+                                name: string;
+                                unit_of_measure: components["schemas"]["UnitOfMeasure"];
+                                on_hand: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example That unit is outside your area.
+                         */
+                        message: string;
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "state.index": {

@@ -45,6 +45,7 @@ export function UnitPage({ unitId, user }: { unitId: number; user: User }) {
         title={s.node.name}
         subtitle={`${path ? `${path} · ` : ''}refreshes every minute${summary.isFetching ? ' · updating…' : ''}`}
         store={s.node.store && <StorePanel store={s.node.store} user={user} />}
+        sales={{ kind: 'unit', id: unitId }}
         summary={s as unknown as RollupSummary}
         activity={activity}
         childNoun={childLevel ? `${childLevel} units` : 'Units below'}

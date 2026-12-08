@@ -30,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 class SaleService
 {
-    public function __construct(private readonly StockLedgerService $ledger) {}
+    public function __construct(private readonly StockLedgerService $ledger, private readonly CostBasis $costs) {}
 
     /**
      * What the facility's price for each product is: its own, else the
@@ -160,12 +160,16 @@ class SaleService
                     throw DispatchService::lineError($e, $line['i'], $line['product'], 'sold_at');
                 }
 
+                // The cost is fixed at the sale, like the price, so later receipts don't move its profit.
+                $unitCost = $this->costs->unitCost($facility->id, $line['product'], $issue->batch_id);
                 $sale->items()->create([
                     'product_id' => $line['product']->id,
                     'batch_id' => $issue->batch_id,
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
+                    'unit_cost' => $unitCost,
                     'line_total' => $line['quantity'] * $line['unit_price'],
+                    'cost_total' => $unitCost !== null ? $line['quantity'] * $unitCost : null,
                     'stock_transaction_id' => $issue->id,
                 ]);
             }

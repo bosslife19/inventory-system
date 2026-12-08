@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\ReorderSuggestionController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RollupSummaryController;
 use App\Http\Controllers\Api\V1\SaleController;
+use App\Http\Controllers\Api\V1\SalesDashboardController;
 use App\Http\Controllers\Api\V1\StateController;
 use App\Http\Controllers\Api\V1\StockActivityController;
 use App\Http\Controllers\Api\V1\StockBalanceController;
@@ -180,6 +181,12 @@ Route::prefix('v1')->group(function () {
         Route::post('sales/{sale}/void', [SaleController::class, 'void']);
         Route::put('facilities/{facility}/product-prices/{product}', [SaleController::class, 'setPrice']);
         Route::delete('facilities/{facility}/product-prices/{product}', [SaleController::class, 'clearPrice']);
+        // Sales dashboards: takings, profit and best sellers for a facility or an area.
+        Route::get('facilities/{facility}/sales-dashboard', [SalesDashboardController::class, 'facility']);
+        Route::get('lgas/{lga}/sales-dashboard', [SalesDashboardController::class, 'lga']);
+        Route::get('states/{state}/sales-dashboard', [SalesDashboardController::class, 'state']);
+        Route::get('federal/sales-dashboard', [SalesDashboardController::class, 'federal']);
+        Route::get('units/{orgUnit}/sales-dashboard', [SalesDashboardController::class, 'unit']);
 
         Route::get('reports/{report}', [ReportController::class, 'show'])
             ->whereIn('report', ['stock-card', 'stock-status', 'reorder', 'expiry', 'stock-movement']);

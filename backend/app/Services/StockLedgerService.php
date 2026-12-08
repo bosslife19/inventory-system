@@ -59,14 +59,19 @@ class StockLedgerService
         ?int $deliveryNoteId = null,
         ?string $clientReference = null,
         bool $deferDerived = false,
+        ?int $unitCost = null,
     ): StockTransaction {
         if ($quantity < 0 || ($quantity === 0 && $type !== TransactionType::PhysicalCount)) {
             $this->fail('quantity', 'Quantity must be greater than zero.');
         }
+        // What the stock cost is recorded where it comes in from outside (profit on sales reads it).
+        if ($unitCost !== null && ! in_array($type, [TransactionType::Receipt, TransactionType::TransferIn], true)) {
+            $this->fail('unit_cost', 'A unit cost goes on receipts and transfers in only.');
+        }
 
         $transaction = DB::transaction(function () use (
             $facility, $product, $type, $quantity, $transactionDate, $performedBy,
-            $batchNo, $expiryDate, $voucherNo, $counterparty, $comments, $deliveryNoteId, $clientReference,
+            $batchNo, $expiryDate, $voucherNo, $counterparty, $comments, $deliveryNoteId, $clientReference, $unitCost,
         ) {
             // Serializes all ledger writes for this facility, so running_balance
             // and the "no back-dating" check can't race. Writes to different
@@ -116,6 +121,7 @@ class StockLedgerService
                 'counterparty' => $counterparty,
                 'transaction_type' => $type,
                 'quantity' => $quantity,
+                'unit_cost' => $unitCost,
                 'comments' => $comments,
                 'performed_by' => $performedBy->id,
                 'delivery_note_id' => $deliveryNoteId,

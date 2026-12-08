@@ -7264,6 +7264,2043 @@
                 }
             }
         },
+        "/facilities/{facility}/sales-dashboard": {
+            "get": {
+                "operationId": "salesDashboard.facility",
+                "tags": [
+                    "SalesDashboard"
+                ],
+                "parameters": [
+                    {
+                        "name": "facility",
+                        "in": "path",
+                        "required": true,
+                        "description": "The facility ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "description": "First day (Y-m-d, Lagos). Default 29 days before date_to.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "description": "Last day (Y-m-d, Lagos). Default today. At most a year after date_from.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "date_from": {
+                                                    "type": "string"
+                                                },
+                                                "date_to": {
+                                                    "type": "string"
+                                                },
+                                                "days": {
+                                                    "type": "integer"
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "voided": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "items_sold": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "discounts": {
+                                                            "type": "integer"
+                                                        },
+                                                        "cost": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        },
+                                                        "margin": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Profit as a share of the revenue whose cost is known; null when none is."
+                                                        },
+                                                        "cost_coverage": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Share of revenue whose cost is known (0\u20131); null without sales."
+                                                        },
+                                                        "average_sale": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "sales",
+                                                        "voided",
+                                                        "items_sold",
+                                                        "revenue",
+                                                        "discounts",
+                                                        "cost",
+                                                        "profit",
+                                                        "margin",
+                                                        "cost_coverage",
+                                                        "average_sale"
+                                                    ]
+                                                },
+                                                "previous": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "date_from",
+                                                        "date_to",
+                                                        "sales",
+                                                        "revenue",
+                                                        "profit"
+                                                    ]
+                                                },
+                                                "daily": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_method": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "cash": {
+                                                            "type": "integer"
+                                                        },
+                                                        "card": {
+                                                            "type": "integer"
+                                                        },
+                                                        "transfer": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "cash",
+                                                        "card",
+                                                        "transfer"
+                                                    ]
+                                                },
+                                                "by_category": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "category": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "category",
+                                                            "quantity",
+                                                            "revenue"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_products": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "most_profitable": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_facilities": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "facility_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ],
+                                                                "description": "Null while nothing it sold has a known cost."
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "facility_id",
+                                                            "name",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "slow_movers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "$ref": "#/components/schemas/UnitOfMeasure"
+                                                            },
+                                                            "on_hand": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "unit_of_measure",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "date_from",
+                                                "date_to",
+                                                "days",
+                                                "totals",
+                                                "previous",
+                                                "daily",
+                                                "by_method",
+                                                "by_category",
+                                                "top_products",
+                                                "most_profitable",
+                                                "top_facilities",
+                                                "slow_movers"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/lgas/{lga}/sales-dashboard": {
+            "get": {
+                "operationId": "salesDashboard.lga",
+                "tags": [
+                    "SalesDashboard"
+                ],
+                "parameters": [
+                    {
+                        "name": "lga",
+                        "in": "path",
+                        "required": true,
+                        "description": "The lga ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "description": "First day (Y-m-d, Lagos). Default 29 days before date_to.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "description": "Last day (Y-m-d, Lagos). Default today. At most a year after date_from.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "date_from": {
+                                                    "type": "string"
+                                                },
+                                                "date_to": {
+                                                    "type": "string"
+                                                },
+                                                "days": {
+                                                    "type": "integer"
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "voided": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "items_sold": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "discounts": {
+                                                            "type": "integer"
+                                                        },
+                                                        "cost": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        },
+                                                        "margin": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Profit as a share of the revenue whose cost is known; null when none is."
+                                                        },
+                                                        "cost_coverage": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Share of revenue whose cost is known (0\u20131); null without sales."
+                                                        },
+                                                        "average_sale": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "sales",
+                                                        "voided",
+                                                        "items_sold",
+                                                        "revenue",
+                                                        "discounts",
+                                                        "cost",
+                                                        "profit",
+                                                        "margin",
+                                                        "cost_coverage",
+                                                        "average_sale"
+                                                    ]
+                                                },
+                                                "previous": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "date_from",
+                                                        "date_to",
+                                                        "sales",
+                                                        "revenue",
+                                                        "profit"
+                                                    ]
+                                                },
+                                                "daily": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_method": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "cash": {
+                                                            "type": "integer"
+                                                        },
+                                                        "card": {
+                                                            "type": "integer"
+                                                        },
+                                                        "transfer": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "cash",
+                                                        "card",
+                                                        "transfer"
+                                                    ]
+                                                },
+                                                "by_category": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "category": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "category",
+                                                            "quantity",
+                                                            "revenue"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_products": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "most_profitable": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_facilities": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "facility_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ],
+                                                                "description": "Null while nothing it sold has a known cost."
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "facility_id",
+                                                            "name",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "slow_movers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "$ref": "#/components/schemas/UnitOfMeasure"
+                                                            },
+                                                            "on_hand": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "unit_of_measure",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "date_from",
+                                                "date_to",
+                                                "days",
+                                                "totals",
+                                                "previous",
+                                                "daily",
+                                                "by_method",
+                                                "by_category",
+                                                "top_products",
+                                                "most_profitable",
+                                                "top_facilities",
+                                                "slow_movers"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/states/{state}/sales-dashboard": {
+            "get": {
+                "operationId": "salesDashboard.state",
+                "tags": [
+                    "SalesDashboard"
+                ],
+                "parameters": [
+                    {
+                        "name": "state",
+                        "in": "path",
+                        "required": true,
+                        "description": "The state ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "description": "First day (Y-m-d, Lagos). Default 29 days before date_to.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "description": "Last day (Y-m-d, Lagos). Default today. At most a year after date_from.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "date_from": {
+                                                    "type": "string"
+                                                },
+                                                "date_to": {
+                                                    "type": "string"
+                                                },
+                                                "days": {
+                                                    "type": "integer"
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "voided": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "items_sold": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "discounts": {
+                                                            "type": "integer"
+                                                        },
+                                                        "cost": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        },
+                                                        "margin": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Profit as a share of the revenue whose cost is known; null when none is."
+                                                        },
+                                                        "cost_coverage": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Share of revenue whose cost is known (0\u20131); null without sales."
+                                                        },
+                                                        "average_sale": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "sales",
+                                                        "voided",
+                                                        "items_sold",
+                                                        "revenue",
+                                                        "discounts",
+                                                        "cost",
+                                                        "profit",
+                                                        "margin",
+                                                        "cost_coverage",
+                                                        "average_sale"
+                                                    ]
+                                                },
+                                                "previous": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "date_from",
+                                                        "date_to",
+                                                        "sales",
+                                                        "revenue",
+                                                        "profit"
+                                                    ]
+                                                },
+                                                "daily": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_method": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "cash": {
+                                                            "type": "integer"
+                                                        },
+                                                        "card": {
+                                                            "type": "integer"
+                                                        },
+                                                        "transfer": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "cash",
+                                                        "card",
+                                                        "transfer"
+                                                    ]
+                                                },
+                                                "by_category": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "category": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "category",
+                                                            "quantity",
+                                                            "revenue"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_products": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "most_profitable": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_facilities": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "facility_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ],
+                                                                "description": "Null while nothing it sold has a known cost."
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "facility_id",
+                                                            "name",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "slow_movers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "$ref": "#/components/schemas/UnitOfMeasure"
+                                                            },
+                                                            "on_hand": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "unit_of_measure",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "date_from",
+                                                "date_to",
+                                                "days",
+                                                "totals",
+                                                "previous",
+                                                "daily",
+                                                "by_method",
+                                                "by_category",
+                                                "top_products",
+                                                "most_profitable",
+                                                "top_facilities",
+                                                "slow_movers"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/federal/sales-dashboard": {
+            "get": {
+                "operationId": "salesDashboard.federal",
+                "tags": [
+                    "SalesDashboard"
+                ],
+                "parameters": [
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "description": "First day (Y-m-d, Lagos). Default 29 days before date_to.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "description": "Last day (Y-m-d, Lagos). Default today. At most a year after date_from.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "date_from": {
+                                                    "type": "string"
+                                                },
+                                                "date_to": {
+                                                    "type": "string"
+                                                },
+                                                "days": {
+                                                    "type": "integer"
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "voided": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "items_sold": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "discounts": {
+                                                            "type": "integer"
+                                                        },
+                                                        "cost": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        },
+                                                        "margin": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Profit as a share of the revenue whose cost is known; null when none is."
+                                                        },
+                                                        "cost_coverage": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Share of revenue whose cost is known (0\u20131); null without sales."
+                                                        },
+                                                        "average_sale": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "sales",
+                                                        "voided",
+                                                        "items_sold",
+                                                        "revenue",
+                                                        "discounts",
+                                                        "cost",
+                                                        "profit",
+                                                        "margin",
+                                                        "cost_coverage",
+                                                        "average_sale"
+                                                    ]
+                                                },
+                                                "previous": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "date_from",
+                                                        "date_to",
+                                                        "sales",
+                                                        "revenue",
+                                                        "profit"
+                                                    ]
+                                                },
+                                                "daily": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_method": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "cash": {
+                                                            "type": "integer"
+                                                        },
+                                                        "card": {
+                                                            "type": "integer"
+                                                        },
+                                                        "transfer": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "cash",
+                                                        "card",
+                                                        "transfer"
+                                                    ]
+                                                },
+                                                "by_category": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "category": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "category",
+                                                            "quantity",
+                                                            "revenue"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_products": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "most_profitable": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_facilities": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "facility_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ],
+                                                                "description": "Null while nothing it sold has a known cost."
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "facility_id",
+                                                            "name",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "slow_movers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "$ref": "#/components/schemas/UnitOfMeasure"
+                                                            },
+                                                            "on_hand": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "unit_of_measure",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "date_from",
+                                                "date_to",
+                                                "days",
+                                                "totals",
+                                                "previous",
+                                                "daily",
+                                                "by_method",
+                                                "by_category",
+                                                "top_products",
+                                                "most_profitable",
+                                                "top_facilities",
+                                                "slow_movers"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/units/{orgUnit}/sales-dashboard": {
+            "get": {
+                "operationId": "salesDashboard.unit",
+                "tags": [
+                    "SalesDashboard"
+                ],
+                "parameters": [
+                    {
+                        "name": "orgUnit",
+                        "in": "path",
+                        "required": true,
+                        "description": "The org unit ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "description": "First day (Y-m-d, Lagos). Default 29 days before date_to.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "description": "Last day (Y-m-d, Lagos). Default today. At most a year after date_from.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "date_from": {
+                                                    "type": "string"
+                                                },
+                                                "date_to": {
+                                                    "type": "string"
+                                                },
+                                                "days": {
+                                                    "type": "integer"
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "voided": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "items_sold": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "discounts": {
+                                                            "type": "integer"
+                                                        },
+                                                        "cost": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        },
+                                                        "margin": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Profit as a share of the revenue whose cost is known; null when none is."
+                                                        },
+                                                        "cost_coverage": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ],
+                                                            "description": "Share of revenue whose cost is known (0\u20131); null without sales."
+                                                        },
+                                                        "average_sale": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "sales",
+                                                        "voided",
+                                                        "items_sold",
+                                                        "revenue",
+                                                        "discounts",
+                                                        "cost",
+                                                        "profit",
+                                                        "margin",
+                                                        "cost_coverage",
+                                                        "average_sale"
+                                                    ]
+                                                },
+                                                "previous": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "sales": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "profit": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "date_from",
+                                                        "date_to",
+                                                        "sales",
+                                                        "revenue",
+                                                        "profit"
+                                                    ]
+                                                },
+                                                "daily": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_method": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "cash": {
+                                                            "type": "integer"
+                                                        },
+                                                        "card": {
+                                                            "type": "integer"
+                                                        },
+                                                        "transfer": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "cash",
+                                                        "card",
+                                                        "transfer"
+                                                    ]
+                                                },
+                                                "by_category": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "category": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "category",
+                                                            "quantity",
+                                                            "revenue"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_products": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "most_profitable": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "on_hand": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "sku",
+                                                            "unit_of_measure",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "profit",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_facilities": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "facility_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "sales": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "integer"
+                                                            },
+                                                            "profit": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ],
+                                                                "description": "Null while nothing it sold has a known cost."
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "facility_id",
+                                                            "name",
+                                                            "sales",
+                                                            "revenue",
+                                                            "profit"
+                                                        ]
+                                                    }
+                                                },
+                                                "slow_movers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_of_measure": {
+                                                                "$ref": "#/components/schemas/UnitOfMeasure"
+                                                            },
+                                                            "on_hand": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_id",
+                                                            "name",
+                                                            "unit_of_measure",
+                                                            "on_hand"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "date_from",
+                                                "date_to",
+                                                "days",
+                                                "totals",
+                                                "previous",
+                                                "daily",
+                                                "by_method",
+                                                "by_category",
+                                                "top_products",
+                                                "most_profitable",
+                                                "top_facilities",
+                                                "slow_movers"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "That unit is outside your area."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/states": {
             "get": {
                 "operationId": "state.index",
@@ -9842,6 +11879,13 @@
                                 "quantity": {
                                     "type": "integer"
                                 },
+                                "unit_cost": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "What each unit cost, whole naira; null when not entered. A dispatch carries the sender's cost."
+                                },
                                 "stock_transaction_id": {
                                     "type": [
                                         "integer",
@@ -9870,6 +11914,7 @@
                                 "batch_no",
                                 "expiry_date",
                                 "quantity",
+                                "unit_cost",
                                 "stock_transaction_id",
                                 "source_transaction_id",
                                 "return_transaction_id"
@@ -11221,6 +13266,13 @@
                         ],
                         "description": "Point-of-sale price, whole naira per unit; null = not sold unless a facility sets its own."
                     },
+                    "cost_price": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "What a unit costs to buy, whole naira; profit uses it when a receipt carried no unit cost. Null = not set."
+                    },
                     "is_active": {
                         "type": "boolean"
                     },
@@ -11245,6 +13297,7 @@
                     "max_stock_level",
                     "reorder_level",
                     "selling_price",
+                    "cost_price",
                     "is_active",
                     "created_by"
                 ],
@@ -12347,6 +14400,15 @@
                         "minimum": 0,
                         "maximum": 100000000
                     },
+                    "cost_price": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "What a unit costs to buy, whole naira: the fallback for profit when a receipt carries no unit cost.",
+                        "minimum": 0,
+                        "maximum": 100000000
+                    },
                     "is_active": {
                         "type": "boolean",
                         "description": "false retires it: hidden from entry forms, history kept."
@@ -12508,6 +14570,13 @@
                     "quantity": {
                         "type": "integer"
                     },
+                    "unit_cost": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "What each unit cost, whole naira (receipts and transfers in); null when not entered."
+                    },
                     "running_balance": {
                         "type": "integer"
                     },
@@ -12576,6 +14645,7 @@
                     "transaction_date",
                     "transaction_type",
                     "quantity",
+                    "unit_cost",
                     "running_balance",
                     "count_difference",
                     "voucher_no",
@@ -12670,6 +14740,15 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 10000000
+                                },
+                                "unit_cost": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "What each unit cost, whole naira; profit on sales uses it.",
+                                    "minimum": 0,
+                                    "maximum": 100000000
                                 }
                             },
                             "required": [
@@ -12973,6 +15052,15 @@
                             "null"
                         ],
                         "maxLength": 2000
+                    },
+                    "unit_cost": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "What each unit cost, whole naira \u2014 receipts and transfers in only; profit on sales uses it.",
+                        "minimum": 0,
+                        "maximum": 100000000
                     },
                     "client_reference": {
                         "type": [

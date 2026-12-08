@@ -30,6 +30,7 @@ import { useToast } from '@/components/ui/toast';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  formatNaira,
   NEEDS_COUNTERPARTY,
   OUTBOUND,
   TRANSACTION_TYPES,
@@ -98,6 +99,9 @@ export default function Record() {
   const [date, setDate] = useState(todayInLagos());
   const [counterparty, setCounterparty] = useState('');
   const [voucher, setVoucher] = useState('');
+  const [unitCost, setUnitCost] = useState('');
+  // Stock coming in from outside carries what it cost: profit on sales uses it.
+  const costed = type === 'receipt' || type === 'transfer_in';
   const [comments, setComments] = useState('');
   const [errors, setErrors] = useState<Errors>({});
 
@@ -168,6 +172,7 @@ export default function Record() {
         counterparty: NEEDS_COUNTERPARTY.includes(type) ? counterparty.trim() : null,
         voucher_no: voucher.trim() || null,
         comments: comments.trim() || null,
+        unit_cost: costed && unitCost !== '' ? Number(unitCost) : null,
       },
     });
     requestSync();
@@ -401,6 +406,24 @@ export default function Record() {
               onChangeText={setCounterparty}
               placeholder={type === 'receipt' ? 'e.g. State Central Medical Stores' : 'e.g. OPD Dispensary'}
               error={errors.counterparty}
+            />
+          </View>
+        )}
+
+        {costed && (
+          <View style={styles.section}>
+            <TextField
+              label={`Cost per ${product?.unit_of_measure ?? 'unit'}, ₦ (optional)`}
+              value={unitCost}
+              onChangeText={(t) => setUnitCost(t.replace(/[^0-9]/g, ''))}
+              keyboardType="number-pad"
+              hint={
+                unitCost !== '' && Number(quantity) > 0
+                  ? `${formatNaira(Number(unitCost) * Number(quantity))} in all · used for profit on sales`
+                  : product?.cost_price != null
+                    ? `Empty: profit uses the product’s cost price, ${formatNaira(product.cost_price)}`
+                    : 'What you paid for each one — used for profit on sales'
+              }
             />
           </View>
         )}

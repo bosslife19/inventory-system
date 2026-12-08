@@ -50,6 +50,7 @@ import { useFacilityId, useIsStoreOfficer, useUser } from '@/lib/session';
 import { requestSync } from '@/lib/sync';
 import type { StockLevel } from '@/lib/types';
 import { BrandStrip } from '@/components/brand';
+import { SalesPanel } from '@/components/sales-panel';
 import { usePaidAction } from '@/lib/plan';
 import { can } from '@/lib/roles';
 
@@ -168,6 +169,8 @@ function FacilityHome() {
           </Card>
           )}
         </View>
+
+        {!isStore && <SalesPanel scope={{ kind: 'facility', id: facilityId }} />}
 
         {!isStore && can(user, 'sell') && (
           <Card onPress={() => router.push('/sales')} style={styles.banner}>

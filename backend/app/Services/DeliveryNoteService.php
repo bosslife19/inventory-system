@@ -59,6 +59,7 @@ class DeliveryNoteService
                     'batch_no' => $item['batch_no'] ?? null,
                     'expiry_date' => $item['expiry_date'] ?? null,
                     'quantity' => $item['quantity'],
+                    'unit_cost' => $item['unit_cost'] ?? null,
                 ]);
             }
 
@@ -110,6 +111,7 @@ class DeliveryNoteService
                         voucherNo: $note->delivery_note_no,
                         counterparty: $note->source,
                         deliveryNoteId: $note->id,
+                        unitCost: $item->unit_cost,
                     );
                 } catch (ValidationException $e) {
                     // Point the client at the line that failed.

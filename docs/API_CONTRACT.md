@@ -220,12 +220,13 @@ staff never see stores. Rollups and their activity charts count SDPs only.
 ## Products
 - `GET /products` (filter: category, is_active — `true`/`false`/`1`/`0`). Each organization has its own catalog; it is not hierarchy-scoped within it. `sku` is unique per organization.
 - `<Product>` = `{ id, name, sku, category, unit_of_measure, pack_size, requires_batch_tracking, requires_cold_chain,
-  min_stock_level, max_stock_level, reorder_level, selling_price | null, is_active, created_by }` — levels are the
+  min_stock_level, max_stock_level, reorder_level, selling_price | null, cost_price | null, is_active, created_by }` — levels are the
   catalog defaults; `selling_price` is the point-of-sale price in whole naira (null = not sold, unless a facility
   sets its own — see "Point of sale").
 - `POST /products` (anyone signed in — every level may add products to the shared catalog) — body `name, sku,
   category, unit_of_measure, pack_size?, requires_batch_tracking, requires_cold_chain, min_stock_level, reorder_level,
-  max_stock_level, selling_price?, is_active?` → 201 `<Product>`, `created_by` = the caller.
+  max_stock_level, selling_price?, cost_price?, is_active?` → 201 `<Product>`, `created_by` = the caller.
+  - `cost_price`: what a unit costs to buy, whole naira — profit's fallback when a receipt carries no `unit_cost`.
   - `sku` is trimmed, upper-cased and unique.
   - `unit_of_measure` (trimmed, lower-cased) is one of `piece, tablet, capsule, sachet, ampoule, vial, bottle, tube,
     pair, roll, pack, box, carton, bag, kit` — what every Stock Card quantity of the product counts.
@@ -277,7 +278,7 @@ only while a product has no AMC (or an AMC of 0) there.
   - query: `product_id?, transaction_type?, from?, to?` (inclusive `YYYY-MM-DD`), `order?` (`desc` default | `asc` = paper-card order), `per_page?` (≤ 200, default 50), `page?`.
   - 200 → `{ "data": [<StockTransaction>], "meta": { "pagination": { current_page, per_page, total, last_page } } }`; each row also has `product_name` and `performed_by_name`.
 - `POST /facilities/{id}/stock-transactions` — record receipt / issue / loss / adjustment_in / adjustment_out / physical_count / transfer_in / transfer_out
-  - body: `product_id, batch_no?, expiry_date?, transaction_type, quantity, voucher_no?, counterparty?, comments?, transaction_date, client_reference?`
+  - body: `product_id, batch_no?, expiry_date?, transaction_type, quantity, unit_cost?, voucher_no?, counterparty?, comments?, transaction_date, client_reference?`
   - `client_reference`: optional idempotency key (≤ 64 chars; the mobile outbox sends a UUID per queued entry).
     If an entry with the same `client_reference` already exists at this facility, nothing is recorded and the
     existing entry comes back with **200** instead of 201 — so a sync retried after a lost response can't
@@ -287,6 +288,7 @@ only while a product has no AMC (or an AMC of 0) there.
   - `transaction_date`: `YYYY-MM-DD`, not in the future (Africa/Lagos), and not earlier than the latest entry for that product at the facility.
   - `batch_no`: required if the product is batch-tracked, forbidden (with `expiry_date`) if not. Trimmed and upper-cased. An unknown batch is created on `receipt` / `transfer_in` / `adjustment_in` / `physical_count` (then `expiry_date` is required); other types must reference a known batch. If given for a known batch, `expiry_date` must match. Expired batches can't be `issue`d.
   - `counterparty`: required for `receipt`, `issue`, `transfer_in`, `transfer_out`.
+  - `unit_cost`: what each unit cost, whole naira — `receipt` and `transfer_in` only (422 on `unit_cost` otherwise). Profit on sales uses it (see "Sales dashboard"); returned on every entry (null when not entered).
   - 201 → `{ "data": { id, facility_id, product_id, batch_id, batch_no, expiry_date, transaction_date, transaction_type, quantity, running_balance, count_difference, voucher_no, counterparty, comments, performed_by, delivery_note_id, created_at } }` — `running_balance` is the facility+product total after this entry. `count_difference` is set on `physical_count` (physical inventory) rows only: the counted quantity minus what the batch held before (negative = found short); it fills the Stock Card's Losses / Adjustment column.
   - 422 also for state-dependent failures, e.g. `{"errors": {"quantity": ["Insufficient stock: 10 on hand for batch AL001."]}}`.
 - `GET /facilities/{id}/reorder-suggestions` — current AMC + suggested quantity to order per product
@@ -312,7 +314,8 @@ sent. There is no server-side scan endpoint.
 - **[plan: delivery_scanning]** `POST /facilities/{id}/delivery-notes` — create a draft, or `confirm: true` to create and confirm in
   one step (what the phone sends after staff review a scan).
   - body: `delivery_note_no?, source, received_date, capture_method? ("manual" | "ocr"), comments?,
-    confirm?, client_reference?, items: [{ product_id, batch_no?, expiry_date?, quantity }]` (1–100 items).
+    confirm?, client_reference?, items: [{ product_id, batch_no?, expiry_date?, quantity, unit_cost? }]` (1–100 items).
+    `unit_cost` (whole naira per unit) goes onto each receipt on confirmation.
   - Batch rules per line as for stock transactions (`items.N.batch_no` errors). `source` becomes each
     receipt's counterparty and `delivery_note_no` its voucher no.
   - `client_reference` works like on stock transactions: a repeat returns the existing note with 200.
@@ -329,7 +332,7 @@ sent. There is no server-side scan endpoint.
   source_facility: { id, name } | null, dispatched_date, received_date, status, capture_method,
   comments, client_reference, created_by_name, confirmed_by_name, confirmed_at, rejected_by_name,
   rejected_at, rejection_reason, created_at, items: [{ id, product: { id, name, sku, unit_of_measure },
-  batch_no, expiry_date, quantity, stock_transaction_id, source_transaction_id, return_transaction_id }] }`.
+  batch_no, expiry_date, quantity, unit_cost (null = not entered; a dispatch carries the sender's cost), stock_transaction_id, source_transaction_id, return_transaction_id }] }`.
 
 ## Dispatches (store → facility below it)
 A store issuing stock down the chain. The sender's side is immediate — an `issue` per line on its Stock
@@ -388,6 +391,32 @@ facility's own staff and admins; viewing: anyone whose scope contains the facili
   [{ product_id, name, quantity, total }] (top 10 by takings) } }` — completed sales only.
 - `PUT /facilities/{id}/product-prices/{product}` — body `price` (whole naira) → `{ data: { product_id, price,
   price_source, catalog_price } }`; `DELETE` the same → 204 (the catalog's price applies again).
+
+## Sales dashboard (takings, profit, best sellers)
+**Cost** is recorded where stock comes in: `unit_cost` on a receipt / transfer in or a delivery note line (a dispatch
+copies the sender's cost onto the receiver's note), with the product's catalog `cost_price` as the fallback. Each sale
+line fixes its cost when sold — the latest costed receipt of that batch at the facility, else of the product there,
+else `cost_price`, else unknown — so later receipts don't move past profit. `php artisan sales:fill-costs` (nightly,
+02:30) gives lines sold while their cost was unknown the cost known now; a known cost never changes. A sale's
+discount is spread over its lines by value. Profit counts only lines with a known cost; `cost_coverage` says what
+share of revenue that is.
+
+- `GET /facilities/{id}/sales-dashboard`, `GET /lgas/{id}/sales-dashboard`, `GET /states/{id}/sales-dashboard`,
+  `GET /federal/sales-dashboard`, `GET /units/{id}/sales-dashboard` — query `date_from?, date_to?` (Y-m-d, Lagos;
+  default the last 30 days to today; at most a year, else 422). Who: as for viewing sales (facility) or the area's
+  stock summary (areas — the SDPs in it the caller can see). Completed sales only.
+  → `{ data: { date_from, date_to, days,
+  totals: { sales, voided, items_sold, revenue, discounts, cost, profit, margin (profit ÷ costed revenue, 0–1, null
+  without costs), cost_coverage (0–1, null without sales), average_sale },
+  previous: { date_from, date_to, sales, revenue, profit } (the same number of days just before),
+  daily: [{ date, sales, revenue, profit }] (every day, quiet ones 0), by_method: { cash, card, transfer },
+  by_category: [{ category, quantity, revenue }] (by revenue),
+  top_products: [{ product_id, name, sku, unit_of_measure, quantity, revenue, profit | null, on_hand | null }] (10
+  fastest-selling, by units), most_profitable: [same] (5, by profit),
+  top_facilities: [{ facility_id, name, sales, revenue, profit | null }] (areas: the 10 taking most; [] for a facility),
+  slow_movers: [{ product_id, name, unit_of_measure, on_hand }] (a facility: priced products with sellable stock
+  that sold nothing in the period, most stock first, 10; [] for areas) } }`. `on_hand` (a facility only) is
+  sellable stock now, so clients can show days of stock left at the period's selling rate (display only).
 
 ## Reorder requests (requisitions up the chain)
 A facility asks a store above it for stock; the store fulfils it with a dispatch or declines it. Both sides are

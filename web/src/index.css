@@ -1461,6 +1461,67 @@ a.cell-title:hover {
   margin-top: 0.1rem;
 }
 
+/* ---------- Sales dashboard ---------- */
+
+.sales-dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sales-sub {
+  margin: 0 0 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.sales-empty {
+  min-height: 8rem;
+  padding: 1rem;
+  text-align: center;
+}
+.sales-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sales-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  font-size: 0.88rem;
+  border-bottom: 1px solid var(--border);
+}
+.sales-list li:last-child {
+  border-bottom: none;
+}
+.share-bars {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.share-bars-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+}
+.share-bars-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.share-bars-track span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--chart-1);
+}
+
 /* ---------- Login ---------- */
 
 /* Always dark, whatever the device's theme: the tokens are redefined here so
@@ -1936,6 +1997,11 @@ a.cell-title:hover {
   grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 0.8fr) auto;
   gap: 0.6rem;
   align-items: start;
+}
+/* Delivery notes add a unit cost column. */
+.line-editor-head.delivery-lines,
+.line-editor-row.delivery-lines {
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.9fr) auto;
 }
 /* Dispatches have no expiry column: the batch already carries it. */
 .dispatch-lines .line-editor-head,

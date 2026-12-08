@@ -18,6 +18,7 @@ export function FederalPage({ user }: { user: User }) {
       title="Nigeria"
       subtitle={`All states and the FCT · refreshes every minute${summary.isFetching ? ' · updating…' : ''}`}
       store={<StorePanel store={summary.data.node.store} user={user} />}
+      sales={{ kind: 'federal' }}
       summary={summary.data}
       activity={activity}
       childNoun="States"

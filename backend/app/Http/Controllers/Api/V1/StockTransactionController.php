@@ -73,6 +73,7 @@ class StockTransactionController extends Controller
             counterparty: $request->input('counterparty'),
             comments: $request->input('comments'),
             clientReference: $request->input('client_reference'),
+            unitCost: $request->filled('unit_cost') ? $request->integer('unit_cost') : null,
         );
 
         // A just-created model makes Laravel answer 201; a replayed one 200.

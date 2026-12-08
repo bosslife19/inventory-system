@@ -16,7 +16,7 @@ class Product extends Model
     protected $fillable = [
         'organization_id', 'name', 'sku', 'category', 'unit_of_measure', 'pack_size',
         'requires_batch_tracking', 'requires_cold_chain',
-        'min_stock_level', 'max_stock_level', 'reorder_level', 'selling_price', 'is_active', 'created_by',
+        'min_stock_level', 'max_stock_level', 'reorder_level', 'selling_price', 'cost_price', 'is_active', 'created_by',
     ];
 
     protected function casts(): array
@@ -30,6 +30,7 @@ class Product extends Model
             'max_stock_level' => 'integer',
             'reorder_level' => 'integer',
             'selling_price' => 'integer',
+            'cost_price' => 'integer',
             'is_active' => 'boolean',
         ];
     }
