@@ -558,7 +558,8 @@ single-item endpoint, so a row is accepted exactly when that endpoint would acce
     ("Product code" = `product_code`); unknown or missing required columns → 422 on `file`. `,` or `;`
     separated, UTF-8 (BOM fine) or Windows-1252; blank lines skipped; empty cells are null. yes/no
     columns take yes/no/true/false/1/0; dates YYYY-MM-DD or DD/MM/YYYY; numbers may carry thousands
-    separators. Products are found by code, places by name (`state`, `lga`, `facility`).
+    separators; amounts (the products import's optional `selling_price`, `cost_price`) are whole naira and
+    may start with ₦ / N / NGN. Products are found by code, places by name (`state`, `lga`, `facility`).
   - **All or nothing**: every row runs in one DB transaction; if any row is refused, or `dry_run`, it all
     rolls back. A check therefore catches within-file clashes too (a code twice, an issue before the
     receipt that covers it). Alerts / status refresh only after a commit, so a check never pushes.

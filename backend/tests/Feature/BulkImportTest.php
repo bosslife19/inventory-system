@@ -62,6 +62,23 @@ it('imports products all or nothing, after an optional check', function () {
         ->and(AuditEvent::where('action', 'product.created')->count())->toBe(2);
 });
 
+it('imports selling and cost prices, written as spreadsheets format them', function () {
+    ($this->upload)($this->u['sdp'], 'imports/products', [
+        'Product code,Name,Category,Unit of measure,EOP,Min stock level,Max stock level,Selling price,Cost price',
+        'ORS1L,ORS 1L sachets,Diarrhoea,sachet,10,40,100,"₦1,500",N1100',
+        'ZNC20,Zinc 20mg,Diarrhoea,tablet,10,40,100,,',
+    ])->assertOk()->assertJsonPath('data.committed', true);
+
+    expect(Product::where('sku', 'ORS1L')->sole()->only(['selling_price', 'cost_price']))->toBe(['selling_price' => 1500, 'cost_price' => 1100])
+        ->and(Product::where('sku', 'ZNC20')->sole()->only(['selling_price', 'cost_price']))->toBe(['selling_price' => null, 'cost_price' => null]);
+
+    $rows = ($this->upload)($this->u['sdp'], 'imports/products', [
+        'product_code,name,category,unit_of_measure,eop,min_stock_level,max_stock_level,selling_price,cost_price',
+        'BAD,Bad price,Misc,piece,1,2,3,12.50,-4',
+    ])->assertOk()->assertJsonPath('data.committed', false)->json('data.rows');
+    expect(collect($rows[0]['errors'])->pluck('column')->all())->toContain('selling_price', 'cost_price');
+});
+
 it('reports every bad row by line and column, and writes nothing', function () {
     $res = ($this->upload)($this->u['sdp'], 'imports/products', [
         'product_code,name,category,unit_of_measure,eop,min_stock_level,max_stock_level',

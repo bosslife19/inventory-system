@@ -28,6 +28,8 @@ class ProductImporter extends Importer
             new ImportColumn('eop', true, 'Emergency order point: below the minimum; alerts go out when stock reaches it.', '20', 'reorder_level'),
             new ImportColumn('min_stock_level', true, 'Minimum level: below it, time to order.', '50'),
             new ImportColumn('max_stock_level', true, 'Maximum level.', '200'),
+            new ImportColumn('selling_price', false, 'Point-of-sale price per unit, whole naira. Blank: not sold (a facility can still set its own).', '1500'),
+            new ImportColumn('cost_price', false, 'What one unit costs to buy, whole naira. Profit uses it when a receipt has no unit cost.', '1100'),
         ];
     }
 
@@ -49,10 +51,18 @@ class ProductImporter extends Importer
             'min_stock_level' => self::number($row['min_stock_level']),
             'reorder_level' => self::number($row['eop']),
             'max_stock_level' => self::number($row['max_stock_level']),
+            'selling_price' => self::naira($row['selling_price'] ?? null),
+            'cost_price' => self::naira($row['cost_price'] ?? null),
         ], $user);
 
         $product = $this->catalog->addProduct($request->validated(), $user);
 
         return ['label' => "{$product->sku} — {$product->name}"];
+    }
+
+    /** "₦1,500" or "N1500" -> "1500": amounts as spreadsheets often format them. */
+    private static function naira(?string $value): ?string
+    {
+        return self::number($value === null ? null : preg_replace('/^\s*(₦|NGN|N)\s*/iu', '', $value));
     }
 }

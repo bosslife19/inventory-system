@@ -22,7 +22,7 @@ class CatalogService
             $product = Product::create([...$data, 'is_active' => $data['is_active'] ?? true, 'created_by' => $by->id]);
             AuditLog::record('product.created', "Product {$product->sku} — {$product->name} added to the catalog", $product,
                 place: AuditLog::placeOfUser($by),
-                changes: AuditLog::snapshot($product, ['sku', 'name', 'category', 'unit_of_measure', 'pack_size', 'requires_batch_tracking', 'requires_cold_chain', 'min_stock_level', 'reorder_level', 'max_stock_level']));
+                changes: AuditLog::snapshot($product, ['sku', 'name', 'category', 'unit_of_measure', 'pack_size', 'requires_batch_tracking', 'requires_cold_chain', 'min_stock_level', 'reorder_level', 'max_stock_level', 'selling_price', 'cost_price']));
 
             return $product;
         });
